@@ -67,7 +67,7 @@ func NewMarkerBackend(c *Config) (*MarkerBackend, error) {
 			return nil, fmt.Errorf("error reading user provided program: %w", err)
 		}
 	} else {
-		prog, err = chooseProgram(b.MarkingStrategy, b.MatchAll, b.DebugMode)
+		prog, err = chooseProgram(b.MarkingStrategy, b.MatchAll, b.DebugMode, b.MatchOnlySrcPort)
 		if err != nil {
 			return nil, fmt.Errorf("error choosing an embedded eBPF program: %w", err)
 		}
@@ -122,6 +122,11 @@ func (b *MarkerBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *t
 		IPv6Lo:  rawDstIPLo,
 		DstPort: uint32(f.Dst.Port()),
 		SrcPort: uint32(f.Src.Port()),
+	}
+
+	if b.MatchOnlySrcPort {
+		slog.Debug("overwriting the destination port")
+		ebpfFlowHash.DstPort = 0
 	}
 
 	if err := b.coll.Maps[MAP_NAME].Update(ebpfFlowHash, flowTag, ebpf.UpdateAny); err != nil {
