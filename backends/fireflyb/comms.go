@@ -38,7 +38,7 @@ func (b *FireflyBackend) sendFirefly(flowID glowdTypes.FlowID, payload []byte) e
 }
 
 func (b *FireflyBackend) sendToCollector(payload []byte) error {
-	slog.Debug("sending firefly to the collector")
+	slog.Debug("sending firefly to the collector", "dst", b.Config.CollectorAddress)
 
 	if _, err := b.collectorConn.Write(payload); err != nil {
 		// Be sure to check udp(7)
@@ -70,7 +70,7 @@ func (b *FireflyBackend) sendToDestination(family glowdTypes.Family, destIP neti
 		}
 	}()
 
-	slog.Debug("sending firefly", "dst", destIP, "size", len(payload))
+	slog.Debug("sending firefly to destination", "dst", destIP, "size", len(payload))
 	if _, err = conn.Write(payload); err != nil {
 		return fmt.Errorf("couldn't send the firefly to the destination: %w", err)
 	}
