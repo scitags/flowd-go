@@ -41,6 +41,75 @@ func TestParseCollectorAddress(t *testing.T) {
 	}
 }
 
+func TestStaleFlows(t *testing.T) {
+	b, err := NewFireflyBackend(&Config{
+		DestinationPort: 10515,
+
+		SendToCollector:  true,
+		CollectorAddress: "127.0.0.1",
+		CollectorPort:    10514,
+
+		StaleThreshold:   5 * time.Second,
+		SendStaleFirefly: true,
+	})
+	if err != nil {
+		t.Fatalf("error creating the firefly backend: %v", err)
+	}
+	defer b.Cleanup()
+
+	doneChan, flowChan := make(chan struct{}), make(chan types.FlowID)
+
+	// Listen for fireflies and print them
+	go func() {
+		c, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.MustParseAddrPort("127.0.0.1:10514")))
+		if err != nil {
+			t.Fatalf("error setting up udp listener: %v", err)
+		}
+
+		nFireflies := 0
+		var buff = make([]byte, 1024)
+		for {
+			c.SetDeadline(time.Now().Add(15 * time.Second))
+			n, _, err := c.ReadFrom(buff)
+			if err != nil {
+				if errors.Is(err, os.ErrDeadlineExceeded) {
+					return
+				}
+				t.Fatalf("error reading from udp connection: %v", err)
+			}
+
+			t.Logf("firefly: %s", buff[:n])
+
+			nFireflies++
+
+			// Wait for the stale firefly
+			if nFireflies == 2 {
+				close(doneChan)
+				c.Close()
+				return
+			}
+		}
+	}()
+
+	go b.Run(doneChan, flowChan)
+	flowChan <- types.FlowID{
+		State:       types.START,
+		StartTs:     time.Now(),
+		Src:         netip.MustParseAddrPort("127.0.0.1:123"),
+		Dst:         netip.MustParseAddrPort("127.0.0.1:321"),
+		Application: "flowd-go-test",
+	}
+
+	select {
+	case <-doneChan:
+		return
+	case <-time.NewTicker(10 * time.Second).C:
+		t.Logf("bailing at 10 seconds")
+		t.Fail()
+		return
+	}
+}
+
 // Define flags we can pass to 'go test'; the harness already parses them!
 var (
 	dstIp   = flag.String("dst-ip", "127.0.0.1", "iperf3 server address")
