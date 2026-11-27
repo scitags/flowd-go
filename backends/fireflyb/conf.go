@@ -1,8 +1,10 @@
 package fireflyb
 
 import (
+	"fmt"
 	"github.com/goccy/go-yaml"
 	"github.com/scitags/flowd-go/internal/stun"
+	"time"
 )
 
 type Config struct {
@@ -17,6 +19,11 @@ type Config struct {
 	EnrichmentMode string `yaml:"enrichmentMode"`
 
 	Stun *stun.Config `yaml:"stun"`
+
+	// A time.ParseDuration-esque duration
+	StaleThresholdRaw string        `yaml:"staleThreshold"`
+	StaleThreshold    time.Duration `yaml:"-"`
+	SendStaleFirefly  bool          `yaml:"sendStaleFirefly"`
 
 	// Whether to skip periodic fireflies
 	OnlyEnd bool `yaml:"-"`
@@ -37,6 +44,10 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		Enrich:         false,
 		EnrichmentMode: "lean",
 
+		// Should be parsed automatically by time.ParseDuration...
+		StaleThreshold:   1 * time.Hour,
+		SendStaleFirefly: false,
+
 		OnlyEnd: false,
 	}
 
@@ -46,6 +57,12 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 
 	// We'll skip periodic fireflies when running in usage mode
 	def.OnlyEnd = def.EnrichmentMode == "usage"
+
+	p, err := time.ParseDuration(def.StaleThresholdRaw)
+	if err != nil {
+		return fmt.Errorf("error parsing stale threshold: %w", err)
+	}
+	def.StaleThreshold = p
 
 	*c = Config(*def)
 

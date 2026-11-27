@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net"
 	"strings"
+
+	"github.com/scitags/flowd-go/types"
 )
 
 // Function parseCollectorAddress handles the specified collector address
@@ -18,4 +20,29 @@ func parseCollectorAddress(rawAddress string, port int) string {
 	}
 
 	return fmt.Sprintf(addressFmt, rawAddress, port)
+}
+
+// Method buildAndSendFirefly is a convenience wrapper around methods buildFirefly and
+// sendFirefly to reduce code duplication at call sites.
+func (b *FireflyBackend) buildAndSendFirefly(f types.FlowID, usage *types.FlowUsage) error {
+	payload, err := b.buildFirefly(f, usage)
+	if err != nil {
+		return fmt.Errorf("error building firefly: %w", err)
+	}
+
+	if err := b.sendFirefly(f, payload); err != nil {
+		return fmt.Errorf("error sending firefly: %w", err)
+	}
+
+	return nil
+}
+
+// Method buildFirefly encodes the provided flowID and usage information into a firefly's payload.
+func (b *FireflyBackend) buildFirefly(flowID types.FlowID, usage *types.FlowUsage) ([]byte, error) {
+	ff := types.NewFirefly(flowID, nil, nil, usage)
+	payload, err := ff.Payload(b.PrependSyslog)
+	if err != nil {
+		return nil, err
+	}
+	return payload, nil
 }
