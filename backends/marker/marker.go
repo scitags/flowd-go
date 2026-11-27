@@ -11,7 +11,7 @@ import (
 	"math/rand"
 
 	"github.com/cilium/ebpf"
-	glowdTypes "github.com/scitags/flowd-go/types"
+	"github.com/scitags/flowd-go/types"
 )
 
 // Note ports are 32 bits because the struct (and its eBPF counterpart)
@@ -100,7 +100,7 @@ func NewMarkerBackend(c *Config) (*MarkerBackend, error) {
 	return &b, nil
 }
 
-func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan glowdTypes.FlowID) {
+func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 	slog.Debug("running the marker backend")
 
 	for {
@@ -112,7 +112,7 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan glowdTypes.FlowI
 			}
 			slog.Debug("got a flowID", "flowID", flowID)
 
-			if flowID.Family != glowdTypes.IPv6 {
+			if flowID.Family != types.IPv6 {
 				slog.Debug("ignoring IPv4 flow")
 				continue
 			}
@@ -126,7 +126,7 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan glowdTypes.FlowI
 			}
 
 			switch flowID.State {
-			case glowdTypes.START:
+			case types.START:
 				flowTag := b.genFlowTag(flowID.Experiment, flowID.Activity)
 
 				if err := b.coll.Maps[MAP_NAME].Update(flowHash, flowTag, ebpf.UpdateAny); err != nil {
@@ -146,7 +146,7 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan glowdTypes.FlowI
 						}
 					}()
 				}
-			case glowdTypes.END:
+			case types.END:
 				if err := b.coll.Maps[MAP_NAME].Delete(flowHash); err != nil {
 					slog.Error("error deleting map key", "err", err, "flowHash", flowHash)
 					continue
