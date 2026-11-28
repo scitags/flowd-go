@@ -231,9 +231,9 @@ func (e *EbpfEnricher) WatchFlow(flowID types.FlowID) (*enrichment.Poller, error
 			case <-poller.DoneChan:
 				slog.Debug("cleanly exiting polling goroutine", "hash", hash)
 				e.cache.Remove(hash)
-				if err := e.coll.Maps[MAP_NAME].Delete(spec); err != nil {
-					slog.Warn("error removing flow spec from eBPF map", "err", err)
-				}
+
+				// No need to remove the entries here; the eBPF program cleans up after
+				// itself on transition to TCP_CLOSE
 				return
 			}
 		}
