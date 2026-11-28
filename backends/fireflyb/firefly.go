@@ -90,6 +90,7 @@ func (b *FireflyBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 				cacheEntry, ok := b.flowCache.Get(flowHash)
 				if !ok {
 					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
+					continue
 				}
 				cacheEntry.C <- &flowID
 			default:
@@ -151,7 +152,7 @@ func (b *FireflyBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.Fl
 				break
 			}
 		}
-		if err := b.buildAndSendFirefly(startFlowID, usage); err != nil {
+		if err := b.buildAndSendFirefly(*endFlowID, usage); err != nil {
 			slog.Error("error sending stale firefly", "flowHash", startFlowIDHash, "err", err)
 		}
 		return
