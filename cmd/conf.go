@@ -19,8 +19,10 @@ import (
 )
 
 type Config struct {
-	PidPath string `yaml:"pidPath"`
-	WorkDir string `yaml:"workDir"`
+	PidPath     string     `yaml:"pidPath"`
+	WorkDir     string     `yaml:"workDir"`
+	LogLevelRaw string     `yaml:"logLevel"`
+	LogLevel    slog.Level `yaml:"-"`
 
 	Plugins *struct {
 		Np        *np.Config        `yaml:"namedPipe"`
@@ -58,8 +60,9 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 	type config Config
 
 	def := &config{
-		PidPath: "/var/run/flowd-go.pid",
-		WorkDir: "/var/cache/flowd-go",
+		PidPath:  "/var/run/flowd-go.pid",
+		WorkDir:  "/var/cache/flowd-go",
+		LogLevel: slog.LevelInfo,
 	}
 
 	if err := yaml.Unmarshal(b, def); err != nil {
@@ -89,6 +92,12 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 			def.Enrichers.Netlink.Period = *def.Enrichers.Period
 		}
 	}
+
+	logLevel, ok := logLevelMap[def.LogLevelRaw]
+	if !ok {
+		return fmt.Errorf("wrong log level %q", def.LogLevelRaw)
+	}
+	def.LogLevel = logLevel
 
 	*c = Config(*def)
 

@@ -37,6 +37,7 @@ func run(cmd *cobra.Command, args []string) {
 		slog.Error("couldn't read the configuration", "err", err)
 		return
 	}
+	setDefaultLogLevel(conf.LogLevel)
 
 	if conf.PidPath != "" {
 		slog.Debug("writing pid")
@@ -147,6 +148,7 @@ func run(cmd *cobra.Command, args []string) {
 				flowID.EndTs = time.Now().UTC()
 
 				for t, e := range enrichers {
+					slog.Debug("forgetting enrichment", "src", flowID.Src, "dst", flowID.Dst, "flavour", t)
 					ts, ok := e.ForgetFlow(flowID)
 					if !ok {
 						slog.Warn("tried to forget a non-existent flow", "flavour", t, "flowID", flowID)

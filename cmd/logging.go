@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"os"
 	"path/filepath"
 
 	"github.com/scitags/flowd-go/backends/marker"
@@ -21,6 +22,15 @@ var logLevelMap = map[string]slog.Level{
 	"info":  types.LevelInfo,
 	"warn":  types.LevelWarn,
 	"error": types.LevelError,
+}
+
+func setDefaultLogLevel(level slog.Level) {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+		AddSource:   true,
+		Level:       level,
+		ReplaceAttr: logReplacements,
+	}))
+	slog.SetDefault(logger)
 }
 
 func logReplacements(groups []string, a slog.Attr) slog.Attr {

@@ -13,7 +13,6 @@ import (
 
 func init() {
 	rootCmd.PersistentFlags().StringVar(&confPath, "conf", "/etc/flowd-go/conf.yaml", "path of the JSON configuration file")
-	rootCmd.PersistentFlags().StringVar(&logLevelFlag, "log-level", "info", "log level: one of debug, info, warn, error")
 	rootCmd.PersistentFlags().BoolVar(&logTimeFlag, "log-time", false, "whether to include timestamps in the log")
 }
 
@@ -23,21 +22,9 @@ var (
 		Short: "A SciTags client.",
 		Long:  "Go nuts!",
 
-		// Note we need to configure logging here as flags are not parsed before
-		// calling rootCmd.Execute on main... As this PreRun function is persistent,
-		// it'll be inherited by subcommands
+		// Run with debug verbosity until the main function sets a new default logger.
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
-			logLevel, ok := logLevelMap[logLevelFlag]
-			if !ok {
-				logLevel = slog.LevelInfo
-			}
-
-			logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
-				AddSource:   true,
-				Level:       logLevel,
-				ReplaceAttr: logReplacements,
-			}))
-			slog.SetDefault(logger)
+			setDefaultLogLevel(slog.LevelDebug)
 		},
 	}
 
@@ -82,11 +69,10 @@ var (
 		Run:   run,
 	}
 
-	confPath     string
-	logLevelFlag string
-	logTimeFlag  bool
-	builtCommit  string
-	baseVersion  string
+	confPath    string
+	logTimeFlag bool
+	builtCommit string
+	baseVersion string
 )
 
 func init() {
