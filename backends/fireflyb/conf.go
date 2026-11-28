@@ -58,11 +58,13 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 	// We'll skip periodic fireflies when running in usage mode
 	def.OnlyEnd = def.EnrichmentMode == "usage"
 
-	p, err := time.ParseDuration(def.StaleThresholdRaw)
-	if err != nil {
-		return fmt.Errorf("error parsing stale threshold: %w", err)
+	if def.StaleThresholdRaw != "" {
+		p, err := time.ParseDuration(def.StaleThresholdRaw)
+		if err != nil {
+			return fmt.Errorf("error parsing stale threshold: %w", err)
+		}
+		def.StaleThreshold = p
 	}
-	def.StaleThreshold = p
 
 	*c = Config(*def)
 
