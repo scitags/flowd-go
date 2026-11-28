@@ -3,6 +3,7 @@ package marker
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/goccy/go-yaml"
 )
@@ -21,6 +22,10 @@ type Config struct {
 
 	DebugMode bool `yaml:"debugMode"`
 	MatchAll  bool `yaml:"matchAll"`
+
+	// A time.ParseDuration-esque duration
+	StaleThresholdRaw string        `yaml:"staleThreshold"`
+	StaleThreshold    time.Duration `yaml:"-"`
 }
 
 func (c *Config) UnmarshalYAML(b []byte) error {
@@ -37,6 +42,8 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		RawMarkingStrategy: "label",
 		DebugMode:          false,
 		MatchAll:           false,
+
+		StaleThreshold: 1 * time.Hour,
 	}
 
 	if err := yaml.Unmarshal(b, def); err != nil {
@@ -48,6 +55,14 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		return fmt.Errorf("wrong marking strategy %q", def.RawMarkingStrategy)
 	}
 	def.MarkingStrategy = s
+
+	if def.StaleThresholdRaw != "" {
+		p, err := time.ParseDuration(def.StaleThresholdRaw)
+		if err != nil {
+			return fmt.Errorf("error parsing stale threshold: %w", err)
+		}
+		def.StaleThreshold = p
+	}
 
 	*c = Config(*def)
 
