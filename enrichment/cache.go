@@ -61,7 +61,12 @@ func (fc *FlowCache) MarkForRemoval(key uint64) (time.Time, bool) {
 	poller, ok := fc.cache[key]
 	if ok {
 		ts = poller.StartTS
-		close(poller.DoneChan)
+
+		// Make sure the channel will only be closed once
+		if poller.DoneChan != nil {
+			close(poller.DoneChan)
+			poller.DoneChan = nil
+		}
 	}
 	fc.Unlock()
 	return ts, ok
