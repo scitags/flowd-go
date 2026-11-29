@@ -5,7 +5,6 @@ package iperf3
 import (
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"math/rand/v2"
 	"net/netip"
@@ -165,7 +164,7 @@ func (p *Iperf3Plugin) Run(done <-chan struct{}, outChan chan<- types.FlowID) {
 		err := p.reader.ReadInto(&rec)
 		if err != nil {
 			if errors.Is(err, ringbuf.ErrClosed) {
-				log.Println("received signal, exiting..")
+				slog.Debug("received signal, exiting...")
 				return
 			}
 			slog.Error("error reading data from the ring buffer", "err", err)
@@ -207,6 +206,7 @@ func (p *Iperf3Plugin) Run(done <-chan struct{}, outChan chan<- types.FlowID) {
 			continue
 		}
 
+		// TODO: add start and end ts!
 		f := types.FlowID{
 			State:       s,
 			Family:      family,

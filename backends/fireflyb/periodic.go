@@ -6,20 +6,15 @@ import (
 	"github.com/scitags/flowd-go/types"
 )
 
-func (b *FireflyBackend) periodicFFs(f types.FlowID, flavour types.Flavour, fic chan *types.FlowInfo) {
-	slog.Debug("starting periodic firefly goroutine", "flowID", f, "flavour", flavour)
+func (b *FireflyBackend) periodicFFs(f types.FlowID) {
+	slog.Debug("starting periodic firefly goroutine", "flowID", f)
 	ff := types.Firefly{}
 	f.State = types.ONGOING
 
-	for fi := range fic {
+	for fi := range f.FlowInfoChan {
 		fi.Mode = b.EnrichmentMode
 
-		switch flavour {
-		case types.Ebpf:
-			ff = types.NewFirefly(f, nil, fi, nil)
-		case types.Netlink:
-			ff = types.NewFirefly(f, fi, nil, nil)
-		}
+		ff = types.NewFirefly(f, fi, nil)
 
 		payload, err := ff.Payload(b.PrependSyslog)
 		if err != nil {
@@ -35,7 +30,7 @@ func (b *FireflyBackend) periodicFFs(f types.FlowID, flavour types.Flavour, fic 
 	slog.Debug("exiting periodic firefly goroutine", "flowID", f)
 }
 
-func (b *FireflyBackend) endEvent(fic chan *types.FlowInfo, uc chan types.FlowUsage) {
+func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.FlowUsage) {
 	for fi := range fic {
 		slog.Debug("got tcp event on endEvent", "state", types.State(fi.NewState))
 

@@ -14,7 +14,7 @@ export DEPS := *.bpf.c *.bpf.h ../vmlinux.h
 # Simply make target all depend on all the programs
 all: vmlinux.h
 	$(MAKE) -C marker
-	$(MAKE) -C skops
+	$(MAKE) -C enricher
 	$(MAKE) -C watcher
 
 # Generate the kernel headers
@@ -24,6 +24,6 @@ vmlinux.h:
 .PHONY: clean
 clean:
 	$(MAKE) -C marker clean
-	$(MAKE) -C skops clean
+	$(MAKE) -C enricher clean
 	$(MAKE) -C watcher clean
 	@rm -rf $(TRASH)

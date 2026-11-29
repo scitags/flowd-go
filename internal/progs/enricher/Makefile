@@ -3,11 +3,11 @@ PROG_DEFS  := $(addprefix FLOWD_, $(shell echo $(PROG_NAMES) | tr 'a-z-' 'A-Z_')
 INDICES    := $(shell seq $(words $(PROG_NAMES)))
 
 define targetTemplate
-skops-$(1).bpf.o: $(DEPS)
-	$(CC) $(CFLAGS) -D $(2)                sk_ops.bpf.c -o $$@
+enricher-$(1).bpf.o: $(DEPS)
+	$(CC) $(CFLAGS) -D $(2)                enricher.bpf.c -o $$@
 
-skops-$(1)-dbg.bpf.o: $(DEPS)
-	$(CC) $(CFLAGS) -D $(2) -D FLOWD_DEBUG sk_ops.bpf.c -o $$@
+enricher-$(1)-dbg.bpf.o: $(DEPS)
+	$(CC) $(CFLAGS) -D $(2) -D FLOWD_DEBUG enricher.bpf.c -o $$@
 endef
 
 # Just check it's working. Simply uncomment the line below to get a glimpse into what
@@ -15,7 +15,7 @@ endef
 # $(foreach i,$(INDICES),$(info $(call targetTemplate,$(word $(i),$(PROG_NAMES)),$(word $(i),$(PROG_DEFS)))))
 
 # Simply make target all depend on all the programs
-all: $(foreach progName,$(PROG_NAMES),skops-$(progName).bpf.o skops-$(progName)-dbg.bpf.o)
+all: $(foreach progName,$(PROG_NAMES),enricher-$(progName).bpf.o enricher-$(progName)-dbg.bpf.o)
 
 # Generate the dynamic targets. This must be done AFTER defining the all target as
 # otherwise the default target becomes the first dynamic target. The idea for getting

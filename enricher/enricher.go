@@ -1,45 +1,42 @@
 //go:build linux && ebpf
 
-package skops
+package enricher
 
 import (
 	_ "embed"
 	"errors"
 	"fmt"
-	"log"
 	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
 	"syscall"
-	"time"
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
 	"github.com/cilium/ebpf/ringbuf"
 	"golang.org/x/sys/unix"
 
-	"github.com/scitags/flowd-go/enrichment"
 	"github.com/scitags/flowd-go/internal/progs"
 	"github.com/scitags/flowd-go/types"
 )
 
-type EbpfEnricher struct {
+type Enricher struct {
 	coll   *ebpf.Collection
 	link   link.Link
 	reader *ringbuf.Reader
 
 	wg *sync.WaitGroup
 
-	cache enrichment.FlowCache
+	cache FlowCache
 }
 
-func (e *EbpfEnricher) String() string {
+func (e *Enricher) String() string {
 	return "eBPF enricher"
 }
 
-func (e *EbpfEnricher) Cleanup() error {
+func (e *Enricher) Cleanup() error {
 	// Note the ringbuff reader is closed by CloseBuffer
 	err := e.link.Close()
 	e.coll.Close()
@@ -51,10 +48,10 @@ func (e *EbpfEnricher) Cleanup() error {
 	return nil
 }
 
-func NewEnricher(conf *Config) (*EbpfEnricher, error) {
+func NewEnricher(conf *Config) (*Enricher, error) {
 	slog.Debug("initialising the eBPF backend")
 
-	e := EbpfEnricher{}
+	e := Enricher{}
 
 	var err error
 	cgroupPath := ""
@@ -80,7 +77,7 @@ func NewEnricher(conf *Config) (*EbpfEnricher, error) {
 		if err != nil {
 			return nil, fmt.Errorf("error crafting the embedded program's path: %w", err)
 		}
-		prog, err = progs.GetSkopsProgram(progPath)
+		prog, err = progs.GetEnricherProgram(progPath)
 		if err != nil {
 			return nil, fmt.Errorf("error choosing an embedded eBPF program: %w", err)
 		}
@@ -88,10 +85,10 @@ func NewEnricher(conf *Config) (*EbpfEnricher, error) {
 
 	// Short-circuit polling configuration for transition-based acquisition
 	if conf.Strategy == Transition {
-		conf.PollingInterval = 0
+		conf.Period = 0
 	}
 
-	coll, err := loadProg(prog, conf.PollingInterval)
+	coll, err := loadProg(prog, conf.Period)
 	if err != nil {
 		return nil, fmt.Errorf("error loading the eBPF program: %w", err)
 	}
@@ -126,7 +123,7 @@ func NewEnricher(conf *Config) (*EbpfEnricher, error) {
 	// Sync the reader goroutine
 	e.wg = &sync.WaitGroup{}
 
-	e.cache = *enrichment.NewFlowCache(10)
+	e.cache = *NewFlowCache(10)
 
 	return &e, nil
 }
@@ -147,13 +144,13 @@ func findCgroupPath() (string, error) {
 	return cgroupPath, nil
 }
 
-func (e *EbpfEnricher) closeBuffer(done <-chan struct{}) {
+func (e *Enricher) closeBuffer(done <-chan struct{}) {
 	<-done
 	slog.Debug("cleanly exiting the ebpf enricher")
 	e.reader.Close()
 }
 
-func (e *EbpfEnricher) Run(done <-chan struct{}) {
+func (e *Enricher) Run(done <-chan struct{}) {
 	slog.Debug("begin reading the ring buffer")
 
 	var rec ringbuf.Record
@@ -167,7 +164,7 @@ func (e *EbpfEnricher) Run(done <-chan struct{}) {
 		err := e.reader.ReadInto(&rec)
 		if err != nil {
 			if errors.Is(err, ringbuf.ErrClosed) {
-				log.Println("received signal, exiting..")
+				slog.Debug("received signal, exiting...")
 				return
 			}
 			slog.Error("error reading data from the ring buffer", "err", err)
@@ -182,7 +179,7 @@ func (e *EbpfEnricher) Run(done <-chan struct{}) {
 
 		fi := tcpInfoToFlowInfo(tcpInfo)
 
-		hash := enrichment.HashFlowID(
+		hash := HashFlowID(
 			types.FlowID{
 				Src: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.SrcPort)),
 				Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.DstPort)),
@@ -203,7 +200,7 @@ func (e *EbpfEnricher) Run(done <-chan struct{}) {
 	}
 }
 
-func (e *EbpfEnricher) WatchFlow(flowID types.FlowID) (*enrichment.Poller, error) {
+func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
 	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
 	if err := e.coll.Maps[MAP_NAME].Update(spec, byte(0xFF), ebpf.UpdateAny); err != nil {
 		return nil, fmt.Errorf("error inserting flow spec into eBPF map: %w", err)
@@ -211,7 +208,7 @@ func (e *EbpfEnricher) WatchFlow(flowID types.FlowID) (*enrichment.Poller, error
 
 	// eBPF samples only contain port numbers (even though they could contain IP addresses too...)
 	// Simply force the IPvX addresses for computing the hashes.
-	hash := enrichment.HashFlowID(
+	hash := HashFlowID(
 		types.FlowID{
 			Src: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Src.Port()),
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),
@@ -224,32 +221,32 @@ func (e *EbpfEnricher) WatchFlow(flowID types.FlowID) (*enrichment.Poller, error
 		slog.Warn("an entry for this flowID already existed", "flowID", flowID)
 	}
 
-	go func() {
-		slog.Debug("entering polling goroutine", "hash", hash)
-		for {
-			select {
-			case <-poller.DoneChan:
-				slog.Debug("cleanly exiting polling goroutine", "hash", hash)
-				e.cache.Remove(hash)
+	// go func() {
+	// 	slog.Debug("entering polling goroutine", "hash", hash)
+	// 	for {
+	// 		select {
+	// 		case <-poller.DoneChan:
+	// 			slog.Debug("cleanly exiting polling goroutine", "hash", hash)
+	// 			e.cache.Remove(hash)
 
-				// No need to remove the entries here; the eBPF program cleans up after
-				// itself on transition to TCP_CLOSE
-				return
-			}
-		}
-	}()
+	// 			// No need to remove the entries here; the eBPF program cleans up after
+	// 			// itself on transition to TCP_CLOSE
+	// 			return
+	// 		}
+	// 	}
+	// }()
 
 	return &poller, nil
 }
 
 // Should we simply wait for an
-func (e *EbpfEnricher) ForgetFlow(flowID types.FlowID) (time.Time, bool) {
-	hash := enrichment.HashFlowID(
+func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool {
+	hash := HashFlowID(
 		types.FlowID{
 			Src: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Src.Port()),
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),
 		},
 	)
 	slog.Debug("marking flow for removal", "hash", hash)
-	return e.cache.MarkForRemoval(hash)
+	return e.cache.Remove(hash)
 }

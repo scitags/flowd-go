@@ -18,7 +18,7 @@ var logger *slog.Logger
 type PrometheusBackend struct {
 	Config
 
-	m       map[types.Flavour]*metrics
+	m       *metrics
 	servers []*http.Server
 }
 
@@ -37,49 +37,22 @@ func NewPrometheusBackend(c *Config) (*PrometheusBackend, error) {
 
 	b := PrometheusBackend{Config: *c}
 
-	b.m = map[types.Flavour]*metrics{}
+	// Create a non-global registry.
+	reg := prometheus.NewRegistry()
 
-	if b.NetlinkPort == 0 && b.SkopsPort == 0 {
-		slog.Warn("both metric flavours are disabled")
+	b.m = newMetrics()
+
+	if err := b.m.register(reg); err != nil {
+		return nil, fmt.Errorf("error registering the metrics: %v", err)
 	}
 
-	if b.NetlinkPort != 0 {
-		// Create a non-global registry.
-		reg := prometheus.NewRegistry()
+	handler := http.NewServeMux()
+	handler.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{Registry: reg}))
 
-		b.m[types.Netlink] = newMetrics()
-
-		if err := b.m[types.Netlink].register(reg); err != nil {
-			return nil, fmt.Errorf("error registering the metrics: %v", err)
-		}
-
-		handler := http.NewServeMux()
-		handler.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{Registry: reg}))
-
-		b.servers = append(b.servers, &http.Server{
-			Addr:    fmt.Sprintf("%s:%d", b.BindAddress, b.NetlinkPort),
-			Handler: handler,
-		})
-	}
-
-	if b.SkopsPort != 0 {
-		// Create a non-global registry.
-		reg := prometheus.NewRegistry()
-
-		b.m[types.Ebpf] = newMetrics()
-
-		if err := b.m[types.Ebpf].register(reg); err != nil {
-			return nil, fmt.Errorf("error registering the metrics: %v", err)
-		}
-
-		handler := http.NewServeMux()
-		handler.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{Registry: reg}))
-
-		b.servers = append(b.servers, &http.Server{
-			Addr:    fmt.Sprintf("%s:%d", b.BindAddress, b.SkopsPort),
-			Handler: handler,
-		})
-	}
+	b.servers = append(b.servers, &http.Server{
+		Addr:    fmt.Sprintf("%s:%d", b.BindAddress, b.Port),
+		Handler: handler,
+	})
 
 	return &b, nil
 }
@@ -107,11 +80,8 @@ func (b *PrometheusBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID
 
 			switch flowID.State {
 			case types.START:
-				for t, fc := range flowID.FlowInfoChans {
-					if fc == nil {
-						continue
-					}
-					go b.periodicUpdate(flowID, t, fc)
+				if flowID.FlowInfoChan != nil {
+					go b.periodicUpdate(flowID)
 				}
 			}
 		case <-done:
@@ -137,17 +107,17 @@ func (b *PrometheusBackend) Cleanup() error {
 	return errs
 }
 
-func (b *PrometheusBackend) periodicUpdate(f types.FlowID, flavour types.Flavour, fic chan *types.FlowInfo) {
-	logger.Debug("starting periodic prometheus goroutine", "flowID", f, "flavour", flavour)
+func (b *PrometheusBackend) periodicUpdate(f types.FlowID) {
+	logger.Debug("starting periodic prometheus goroutine", "flowID", f)
 
-	labels := b.m[flavour].newLabels(f, flavour)
+	labels := b.m.newLabels(f)
 
-	for fi := range fic {
-		b.m[flavour].update(labels, fi)
+	for fi := range f.FlowInfoChan {
+		b.m.update(labels, fi)
 	}
 
-	logger.Debug("removing metrics", "flowID", f, "flavour", flavour)
-	b.m[flavour].delete(labels)
+	logger.Debug("removing metrics", "flowID", f)
+	b.m.delete(labels)
 
 	logger.Debug("exiting periodic prometheus goroutine", "flowID", f)
 }

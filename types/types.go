@@ -24,7 +24,7 @@ type FlowID struct {
 	Application string
 
 	// Internal communication fields
-	FlowInfoChans map[Flavour]chan *FlowInfo
+	FlowInfoChan <-chan *FlowInfo
 }
 
 func (f FlowID) String() string {

@@ -1,4 +1,4 @@
-package skops
+package enricher
 
 // NS_PER_MS allows us to easily express ms to ns conversions.
 const NS_PER_MS uint64 = 1_000_000

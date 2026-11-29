@@ -1,7 +1,7 @@
 #include "vmlinux.h"
 #include <bpf/bpf_helpers.h>
 
-#include "sk_ops.bpf.h"
+#include "enricher.bpf.h"
 
 /*
  * Check https://www.kernel.org/doc/html/latest/core-api/printk-formats.html for info

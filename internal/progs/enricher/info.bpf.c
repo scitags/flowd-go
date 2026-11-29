@@ -2,7 +2,7 @@
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_core_read.h>
 
-#include "sk_ops.bpf.h"
+#include "enricher.bpf.h"
 
 /*
  * A crude reimplementation of jiffies_to_msecs [0].

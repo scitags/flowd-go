@@ -1,6 +1,7 @@
-package skops
+package enricher
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/goccy/go-yaml"
@@ -9,10 +10,10 @@ import (
 //go:generate go tool golang.org/x/tools/cmd/stringer -type=Strategy
 
 type Config struct {
-	// eBPF program's polling interval in ns. Note that if
+	// eBPF program's polling period in ms. Note that if
 	// the loaded program's not polling, this option's
 	// silently ignored.
-	PollingInterval uint64 `yaml:"-"`
+	Period uint64 `yaml:"period"`
 
 	// Path to the cgroup to attach the eBPF program to.
 	// If left empty, the cgroup flowd-go's PID belongs
@@ -51,6 +52,14 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		return err
 	}
 
+	if def.RawStrategy != "" {
+		s, ok := ParseStrategy(def.RawStrategy)
+		if !ok {
+			return fmt.Errorf("wrong enrichment strategy %q", def.RawStrategy)
+		}
+		def.Strategy = s
+	}
+
 	*c = Config(def)
 
 	return nil
@@ -59,7 +68,7 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 // DefaultConfig provides sane defaults for EbpfEnrichers.
 var DefaultConfig = Config{
 	// Poll with a 1 second frequency
-	PollingInterval: 1000 * NS_PER_MS,
+	Period: 1000 * NS_PER_MS,
 
 	// Catch-all cgroup
 	CgroupPath: "/sys/fs/cgroup",
@@ -67,16 +76,14 @@ var DefaultConfig = Config{
 	// Use embedded programs
 	ProgramPath: "",
 
-	// Poll for data
-	Strategy: Strategy(Poll),
-
 	// Don't printk information
 	DebugMode: false,
 
 	// Give us a 10 connection head start
 	CacheCapacity: 10,
 
-	RawStrategy: "Poll",
+	// Trigger on transitions by default
+	Strategy: Transition,
 }
 
 type Strategy int

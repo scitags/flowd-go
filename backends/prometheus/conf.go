@@ -7,8 +7,7 @@ import (
 type Config struct {
 	Log         bool   `yaml:"log"`
 	BindAddress string `yaml:"bindAddress"`
-	NetlinkPort uint16 `yaml:"netlinkPort"`
-	SkopsPort   uint16 `yaml:"skopsPort"`
+	Port        uint16 `yaml:"port"`
 }
 
 func (c *Config) UnmarshalYAML(b []byte) error {
@@ -18,8 +17,7 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 	def := &config{
 		Log:         true,
 		BindAddress: "127.0.0.1",
-		NetlinkPort: 8080,
-		SkopsPort:   8081,
+		Port:        8080,
 	}
 
 	if err := yaml.Unmarshal(b, def); err != nil {

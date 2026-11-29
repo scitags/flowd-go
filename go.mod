@@ -6,7 +6,6 @@ require (
 	github.com/cilium/ebpf v0.19.0
 	github.com/containerd/cgroups v1.1.0
 	github.com/fatih/structs v1.1.0
-	github.com/florianl/go-diag v0.0.3
 	github.com/florianl/go-tc v0.4.5
 	github.com/goccy/go-yaml v1.18.0
 	github.com/google/go-cmp v0.7.0

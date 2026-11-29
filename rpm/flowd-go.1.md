@@ -284,44 +284,31 @@ both netlink and skops.
 - **skopsPort [int] {8081}**: The port to bind the netlink registry to. Flow information acquired through netlink will be exported as a series
   of metrics here. If `0`, skops metrics will not be exported.
 
-# ENRICHERS
-TCP connections can be monitored to gain a deeper insight into their evolution. In flowd-go this information is extracted through *enrichers*.
+# ENRICHER
+TCP connections can be monitored to gain a deeper insight into their evolution. In flowd-go this information is extracted through an *enricher*.
 The gathered information is relayed to every backend so that they can handle and embed the data as they see fit. How this data is
-extracted is configured in the `enrichers` section of the configuration detailed below. For a deeper explanation please
+extracted is configured in the `enricher` section of the configuration detailed below. For a deeper explanation please
 refer to the documentation accompanying the implementation, which can be found on the URL provided in the DESCRIPTION. The
 setting's value type is enclosed in brackets (`[]`) and its default value is enclosed in braces (`{}`).
 
-- **period [int] {1000}**: Period with which to extract information, in milliseconds. Note this period will be applied to **every** enricher.
+- **period [int] {1000}**: Period with which to extract information, in milliseconds.
 
-- **netlink [object]**: The configuration of the netlink enrichment source:
+- **cgroupPath [string] {"/sys/fs/cgroup"}**: The path of the `cgroups(7)` to be sensitive to. The 'shallower' the path, the
+  more sockets we'll be sensitive to. Making the path 'deeper' reduces 'noise' at the expense of not being sensitive to
+  some sockets. Only alter this setting of you know what you're doing...
 
-    - **protocol [int] {6}**: The transport protocol (either TCP or UDP) to query. The value is either `IPPROTO_TCP` (6) or
-    `IPPROTO_UDP` (17) as defined in `include/uapi/linux/in.h`.
+- **programPath [string] {""}**: The path to an eBPF program to load instead of the one embedded into flowd-go. This program should have been compiled
+  in a particular way as the loading into the kernel won't work otherwise. Please refer to the eBPF documentation bundled with the implementation
+  to take a look at how the embedded program is compiled.
 
-    - **ext [int] {255}**: The requested information from `sock_daig(7)`. This value is derived from `INET_DIAG_*` constants
-    as defined in `include/uapi/linux/inet_diag.h`.
+- **debugMode [bool] {false}**: Whether to load an eBPF program compiled with debug support. This option **should be false on production** environments.
+  The many calls to `bpf_printk` preset if compiled with debugging support can have an effect on performance. You have been warned!
 
-    - **state [int] {3071}**: The TCP states to retrieve information from. This value is derived from `TCP_*` constants
-    as defined in `include/net/tcp_states.h`.
+- **strategy [string] {"poll"}**: How to acquire information from the sockets:
 
-- **skops [object]**: The configuration of the skops enrichment source:
-
-    - **cgroupPath [string] {"/sys/fs/cgroup"}**: The path of the `cgroups(7)` to be sensitive to. The 'shallower' the path, the
-      more sockets we'll be sensitive to. Making the path 'deeper' reduces 'noise' at the expense of not being sensitive to
-      some sockets. Only alter this setting of you know what you're doing...
-
-    - **programPath [string] {""}**: The path to an eBPF program to load instead of the one embedded into flowd-go. This program should have been compiled
-      in a particular way as the loading into the kernel won't work otherwise. Please refer to the eBPF documentation bundled with the implementation
-      to take a look at how the embedded program is compiled.
-
-    - **debugMode [bool] {false}**: Whether to load an eBPF program compiled with debug support. This option **should be false on production** environments.
-      The many calls to `bpf_printk` preset if compiled with debugging support can have an effect on performance. You have been warned!
-
-    - **strategy [string] {"poll"}**: How to acquire information from the sockets:
-
-        - `"poll"`: Poll sockets every `period` seconds as configured in the firefly backend.
-        - `"transition"`: Only acquire information when the associated TCP state transitions. This strategy is much leaner than the
-          polling in the sense that the number of times data is gathered is independent of the duration of connections.
+    - `"poll"`: Poll sockets every `period` seconds as configured in the firefly backend.
+    - `"transition"`: Only acquire information when the associated TCP state transitions. This strategy is much leaner than the
+      polling in the sense that the number of times data is gathered is independent of the duration of connections.
 
 # CONFIGURATION
 Flowd-go's configuration is defined through a YAML file which by default will be `/etc/flowd-go/conf.yaml`. A different

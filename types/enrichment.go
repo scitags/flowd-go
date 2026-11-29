@@ -7,8 +7,6 @@ import (
 	"github.com/fatih/structs"
 )
 
-//go:generate go tool golang.org/x/tools/cmd/stringer -type=Flavour
-
 // validTags encodes valid struct tags allowing for
 // the control of marshalling of Enrichment structs.
 var validTags = map[string]struct{}{
@@ -22,17 +20,6 @@ var validTags = map[string]struct{}{
 	// the enrichment struct.
 	"compatible": {},
 }
-
-// Flavour encodes the enrichment source (i.e. eBPF or netlink).
-type Flavour uint8
-
-const (
-	// An eBPF (i.e. sock_ops) enricher
-	Ebpf Flavour = iota
-
-	// A netlink enricher
-	Netlink
-)
 
 // Enrichment encodes all the connection enrichment information for a
 // particular flow. The addition of several struct tags allows for a precise

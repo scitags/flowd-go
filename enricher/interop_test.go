@@ -1,6 +1,6 @@
 //go:buid linux && ebpf
 
-package skops
+package enricher
 
 import (
 	"net/netip"

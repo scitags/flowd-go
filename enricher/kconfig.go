@@ -1,6 +1,6 @@
 //go:buid linux && ebpf
 
-package skops
+package enricher
 
 // Plundered from https://github.com/cilium/ebpf/tree/dc256170d8d343fbfdf751c54f4cbb4b4d7aaba3/internal/kconfig
 

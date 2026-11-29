@@ -1,6 +1,6 @@
 //go:build linux && ebpf
 
-package skops
+package enricher
 
 import (
 	"fmt"

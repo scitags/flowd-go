@@ -1,6 +1,6 @@
 //go:build linux && ebpf
 
-package skops
+package enricher
 
 import (
 	"bytes"
@@ -95,7 +95,7 @@ func loadProg(rawProg []byte, pollingInterval uint64) (*ebpf.Collection, error) 
 }
 
 func craftProgramPath(strategy Strategy, debug bool) (string, error) {
-	progPath := "skops-"
+	progPath := "enricher-"
 
 	ok := false
 	for k, v := range strategyMap {

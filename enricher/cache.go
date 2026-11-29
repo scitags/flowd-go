@@ -1,4 +1,4 @@
-package enrichment
+package enricher
 
 import (
 	"hash/fnv"
@@ -9,7 +9,6 @@ import (
 )
 
 type Poller struct {
-	DoneChan chan struct{}
 	DataChan chan *types.FlowInfo
 	StartTS  time.Time
 }
@@ -40,7 +39,6 @@ func (fc *FlowCache) GetLock(key uint64) (Poller, *sync.Mutex, bool) {
 
 func (fc *FlowCache) Insert(key uint64, ts time.Time) (Poller, bool) {
 	poller := Poller{
-		DoneChan: make(chan struct{}),
 		DataChan: make(chan *types.FlowInfo),
 		StartTS:  ts,
 	}
@@ -55,28 +53,34 @@ func (fc *FlowCache) Insert(key uint64, ts time.Time) (Poller, bool) {
 	return poller, ok
 }
 
-func (fc *FlowCache) MarkForRemoval(key uint64) (time.Time, bool) {
-	var ts time.Time
+// func (fc *FlowCache) MarkForRemoval(key uint64) (time.Time, bool) {
+// 	var ts time.Time
+// 	fc.Lock()
+// 	poller, ok := fc.cache[key]
+// 	if ok {
+// 		ts = poller.StartTS
+//
+// 		// Make sure the channel will only be closed once
+// 		if poller.DoneChan != nil {
+// 			close(poller.DoneChan)
+// 			poller.DoneChan = nil
+// 		}
+// 	}
+// 	fc.Unlock()
+// 	return ts, ok
+// }
+
+func (fc *FlowCache) Remove(key uint64) bool {
 	fc.Lock()
 	poller, ok := fc.cache[key]
-	if ok {
-		ts = poller.StartTS
-
-		// Make sure the channel will only be closed once
-		if poller.DoneChan != nil {
-			close(poller.DoneChan)
-			poller.DoneChan = nil
-		}
+	if !ok {
+		fc.Unlock()
+		return false
 	}
-	fc.Unlock()
-	return ts, ok
-}
-
-func (fc *FlowCache) Remove(key uint64) {
-	fc.Lock()
-	close(fc.cache[key].DataChan)
+	close(poller.DataChan)
 	delete(fc.cache, key)
 	fc.Unlock()
+	return true
 }
 
 func HashFlowID(flowID types.FlowID) uint64 {

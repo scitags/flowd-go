@@ -182,16 +182,14 @@ func (b *MarkerBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.Flo
 	}()
 
 	// We need to ingest flow information not to block broadcasting!
-	for t, fic := range startFlowID.FlowInfoChans {
-		if fic == nil {
-			continue
+	go func() {
+		if startFlowID.FlowInfoChan == nil {
+			return
 		}
-		go func() {
-			for fi := range fic {
-				slog.Debug("got flow info", "flowHash", flowHash, "fi.Cong", fi.Cong, "t", t)
-			}
-		}()
-	}
+		for fi := range startFlowID.FlowInfoChan {
+			slog.Debug("got flow info", "flowHash", flowHash, "fi.Cong", fi.Cong)
+		}
+	}()
 
 	select {
 	case <-fc:

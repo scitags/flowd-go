@@ -186,37 +186,24 @@
 #         # Port skOps-gathered information will be exported on
 #         skopsPort: 8081
 
-# # Sources of information for ongoing TCP connections
-# enrichers:
+# # Source of information for ongoing TCP connections
+# enricher:
 
 #     # How often to gather statistics (in milliseconds)
 #     period: 1000
 
-#     # Netlink (i.e. sock_diag(7)) configuration
-#     netlink:
-#         # The L4 protocol to gather information for.
-#         protocol: 6 # i.e. IPPROTO_TCP
+#     # Cgroup whose sockets we'll be sensitive to. Unless you know what this
+#     # means, the setting is better left alone.
+#     cgroupPath: "/sys/fs/cgroup"
 
-#         # Requested information from the sock_diag subsystem
-#         ext: 255 # i.e. everything
+#     # Path to a compiled eBPF program to use instead of the embedded one for
+#     # gathering connection information. If empty, the embedded program will
+#     # be used.
+#     programPath: ""
 
-#         # TCP states to retrieve information from
-#         state: 3071 # i.e. every state but LISTEN
+#     # Enable debugging output for the eBPF program? Doing so CAN AFFECT
+#     # PERFORMANCE, so it's better left disabled in production.
+#     debugMode: false
 
-#     # eBPF (i.e. sk_ops) configuration
-#     skops:
-#         # Cgroup whose sockets we'll be sensitive to. Unless you know what this
-#         # means, the setting is better left alone.
-#         cgroupPath: "/sys/fs/cgroup"
-
-#         # Path to a compiled eBPF program to use instead of the embedded one for
-#         # gathering connection information. If empty, the embedded program will
-#         # be used.
-#         programPath: ""
-
-#         # Enable debugging output for the eBPF program? Doing so CAN AFFECT
-#         # PERFORMANCE, so it's better left disabled in production.
-#         debugMode: false
-
-#         # How should data be acquired?
-#         strategy: "poll"
+#     # How should data be acquired?
+#     strategy: "transition"

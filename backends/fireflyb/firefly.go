@@ -114,20 +114,14 @@ func (b *FireflyBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.Fl
 	slog.Debug("started flow-serving goroutine", "flowHash", startFlowIDHash)
 
 	var usageChan chan types.FlowUsage = nil
-	if b.Enrich {
-		for t, fic := range startFlowID.FlowInfoChans {
-			if fic == nil {
-				continue
-			}
-
-			if b.OnlyEnd {
-				slog.Debug("starting endEvent goroutine", "flowHash", startFlowIDHash)
-				usageChan = make(chan types.FlowUsage)
-				go b.endEvent(fic, usageChan)
-			} else {
-				slog.Debug("starting periodicFFs goroutine", "flowHash", startFlowIDHash)
-				go b.periodicFFs(startFlowID, t, fic)
-			}
+	if b.Enrich && startFlowID.FlowInfoChan != nil {
+		if b.OnlyEnd {
+			slog.Debug("starting endEvent goroutine", "flowHash", startFlowIDHash)
+			usageChan = make(chan types.FlowUsage)
+			go b.endEvent(startFlowID.FlowInfoChan, usageChan)
+		} else {
+			slog.Debug("starting periodicFFs goroutine", "flowHash", startFlowIDHash)
+			go b.periodicFFs(startFlowID)
 		}
 	}
 
@@ -153,7 +147,7 @@ func (b *FireflyBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.Fl
 			}
 		}
 		if err := b.buildAndSendFirefly(*endFlowID, usage); err != nil {
-			slog.Error("error sending stale firefly", "flowHash", startFlowIDHash, "err", err)
+			slog.Error("error sending end firefly", "flowHash", startFlowIDHash, "err", err)
 		}
 		return
 
