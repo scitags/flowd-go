@@ -78,7 +78,7 @@ func (b *FireflyBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 			switch flowID.State {
 			case types.START:
 				slog.Debug("inserting flowID into cache", "flowHash", flowHash)
-				cacheEntry, ok := b.flowCache.Insert(flowHash, time.Now())
+				cacheEntry, ok := b.flowCache.Insert(flowHash)
 				if ok {
 					slog.Warn("flowID was already in cache", "flowHash", flowHash)
 					continue

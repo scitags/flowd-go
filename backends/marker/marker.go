@@ -126,7 +126,7 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 
 			switch flowID.State {
 			case types.START:
-				cacheEntry, ok := b.flowCache.Insert(flowHash, time.Now())
+				cacheEntry, ok := b.flowCache.Insert(flowHash)
 				if ok {
 					slog.Warn("flowID was already in cache", "flowHash", flowHash)
 					continue
