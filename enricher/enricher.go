@@ -221,21 +221,6 @@ func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
 		slog.Warn("an entry for this flowID already existed", "flowID", flowID)
 	}
 
-	// go func() {
-	// 	slog.Debug("entering polling goroutine", "hash", hash)
-	// 	for {
-	// 		select {
-	// 		case <-poller.DoneChan:
-	// 			slog.Debug("cleanly exiting polling goroutine", "hash", hash)
-	// 			e.cache.Remove(hash)
-
-	// 			// No need to remove the entries here; the eBPF program cleans up after
-	// 			// itself on transition to TCP_CLOSE
-	// 			return
-	// 		}
-	// 	}
-	// }()
-
 	return &poller, nil
 }
 
