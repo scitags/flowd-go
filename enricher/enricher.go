@@ -179,7 +179,7 @@ func (e *Enricher) Run(done <-chan struct{}) {
 
 		fi := tcpInfoToFlowInfo(tcpInfo)
 
-		hash := HashFlowID(
+		hash := types.HashFlowID(
 			types.FlowID{
 				Src: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.SrcPort)),
 				Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.DstPort)),
@@ -194,13 +194,13 @@ func (e *Enricher) Run(done <-chan struct{}) {
 			continue
 		}
 
-		poller.DataChan <- &fi
+		poller.C <- &fi
 
 		m.Unlock()
 	}
 }
 
-func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
+func (e *Enricher) WatchFlow(flowID types.FlowID) (*Entry, error) {
 	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
 	if err := e.coll.Maps[MAP_NAME].Update(spec, byte(0xFF), ebpf.UpdateAny); err != nil {
 		return nil, fmt.Errorf("error inserting flow spec into eBPF map: %w", err)
@@ -208,7 +208,7 @@ func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
 
 	// eBPF samples only contain port numbers (even though they could contain IP addresses too...)
 	// Simply force the IPvX addresses for computing the hashes.
-	hash := HashFlowID(
+	hash := types.HashFlowID(
 		types.FlowID{
 			Src: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Src.Port()),
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),
@@ -216,17 +216,17 @@ func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
 	)
 	slog.Debug("watching flow", "hash", hash)
 
-	poller, ok := e.cache.Insert(hash, flowID.StartTs)
+	entry, ok := e.cache.Insert(hash)
 	if ok {
 		slog.Warn("an entry for this flowID already existed", "flowID", flowID)
 	}
 
-	return &poller, nil
+	return &entry, nil
 }
 
 // Should we simply wait for an
 func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool {
-	hash := HashFlowID(
+	hash := types.HashFlowID(
 		types.FlowID{
 			Src: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Src.Port()),
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),

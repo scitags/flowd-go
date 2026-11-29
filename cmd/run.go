@@ -167,7 +167,7 @@ func run(cmd *cobra.Command, args []string) {
 						dispatchChans = append(dispatchChans, make(chan *types.FlowInfo))
 					}
 
-					go broadcastEnrichment(p.DataChan, dispatchChans, types.HashFlowID(flowID))
+					go broadcastEnrichment(p.C, dispatchChans, types.HashFlowID(flowID))
 				}
 
 			case types.END:

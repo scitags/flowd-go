@@ -15,7 +15,7 @@ func (e *Enricher) String() string {
 }
 
 func (e *Enricher) Run(done <-chan struct{}) {}
-func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
+func (e *Enricher) WatchFlow(flowID types.FlowID) (*Entry, error) {
 	return nil, nil
 }
 func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool { return false }
