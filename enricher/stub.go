@@ -3,8 +3,6 @@
 package enricher
 
 import (
-	"time"
-
 	"github.com/scitags/flowd-go/types"
 )
 
