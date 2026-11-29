@@ -5,7 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/scitags/flowd-go/plugins/api"
-	"github.com/scitags/flowd-go/plugins/fireflyp"
+	"github.com/scitags/flowd-go/plugins/firefly"
 	"github.com/scitags/flowd-go/plugins/iperf3"
 	"github.com/scitags/flowd-go/plugins/np"
 	"github.com/scitags/flowd-go/plugins/perfsonar"
@@ -25,7 +25,7 @@ func createPlugins(c *Config) ([]types.Plugin, error) {
 		}
 
 		if c.Plugins.Firefly != nil {
-			p, err := fireflyp.NewFireflyPlugin(c.Plugins.Firefly)
+			p, err := firefly.NewFireflyPlugin(c.Plugins.Firefly)
 			if err != nil {
 				return nil, fmt.Errorf("error initialising the firefly plugin: %w", err)
 			}

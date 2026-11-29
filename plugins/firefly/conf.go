@@ -1,4 +1,4 @@
-package fireflyp
+package firefly
 
 import (
 	"github.com/goccy/go-yaml"

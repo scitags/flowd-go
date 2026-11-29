@@ -1,4 +1,4 @@
-package fireflyp
+package firefly
 
 import (
 	"errors"

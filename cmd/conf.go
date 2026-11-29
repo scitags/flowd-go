@@ -11,7 +11,7 @@ import (
 	"github.com/scitags/flowd-go/backends/prometheus"
 	"github.com/scitags/flowd-go/enricher"
 	"github.com/scitags/flowd-go/plugins/api"
-	"github.com/scitags/flowd-go/plugins/fireflyp"
+	fireflyPlugin "github.com/scitags/flowd-go/plugins/firefly"
 	"github.com/scitags/flowd-go/plugins/iperf3"
 	"github.com/scitags/flowd-go/plugins/np"
 	"github.com/scitags/flowd-go/plugins/perfsonar"
@@ -24,11 +24,11 @@ type Config struct {
 	LogLevel    slog.Level `yaml:"-"`
 
 	Plugins *struct {
-		Np        *np.Config        `yaml:"namedPipe"`
-		Firefly   *fireflyp.Config  `yaml:"firefly"`
-		Api       *api.Config       `yaml:"api"`
-		Perfsonar *perfsonar.Config `yaml:"perfsonar"`
-		Iperf3    *iperf3.Config    `yaml:"iperf3"`
+		Np        *np.Config            `yaml:"namedPipe"`
+		Firefly   *fireflyPlugin.Config `yaml:"firefly"`
+		Api       *api.Config           `yaml:"api"`
+		Perfsonar *perfsonar.Config     `yaml:"perfsonar"`
+		Iperf3    *iperf3.Config        `yaml:"iperf3"`
 	} `yaml:"plugins"`
 
 	Backends *struct {
