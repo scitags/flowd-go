@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/rjeczalik/notify"
 	"github.com/scitags/flowd-go/types"
@@ -185,15 +184,6 @@ func parseEvents(rawEvents string) []types.FlowID {
 			Experiment:  uint32(experimentId),
 			Activity:    uint32(activityId),
 			Application: types.SYSLOG_APP_NAME,
-		}
-
-		if flowState == types.START {
-			flowID.StartTs = time.Now()
-		} else if flowState == types.END {
-			flowID.EndTs = time.Now()
-		} else {
-			slog.Warn("somehow the flow state got mangled", "flowState", flowState.String())
-			continue
 		}
 
 		flowIDs = append(flowIDs, flowID)
