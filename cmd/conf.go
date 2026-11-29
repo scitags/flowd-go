@@ -6,7 +6,7 @@ import (
 	"os"
 
 	"github.com/goccy/go-yaml"
-	"github.com/scitags/flowd-go/backends/fireflyb"
+	fireflyBackend "github.com/scitags/flowd-go/backends/firefly"
 	"github.com/scitags/flowd-go/backends/marker"
 	"github.com/scitags/flowd-go/backends/prometheus"
 	"github.com/scitags/flowd-go/enricher"
@@ -32,9 +32,9 @@ type Config struct {
 	} `yaml:"plugins"`
 
 	Backends *struct {
-		Marker     *marker.Config     `yaml:"marker"`
-		Firefly    *fireflyb.Config   `yaml:"firefly"`
-		Prometheus *prometheus.Config `yaml:"prometheus"`
+		Marker     *marker.Config         `yaml:"marker"`
+		Firefly    *fireflyBackend.Config `yaml:"firefly"`
+		Prometheus *prometheus.Config     `yaml:"prometheus"`
 	} `yaml:"backends"`
 
 	Enricher *enricher.Config `yaml:"enricher"`

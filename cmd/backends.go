@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/scitags/flowd-go/backends/fireflyb"
+	"github.com/scitags/flowd-go/backends/firefly"
 	"github.com/scitags/flowd-go/backends/marker"
 	"github.com/scitags/flowd-go/backends/prometheus"
 	"github.com/scitags/flowd-go/types"
@@ -23,7 +23,7 @@ func createBackends(c *Config) ([]types.Backend, error) {
 		}
 
 		if c.Backends.Firefly != nil {
-			b, err := fireflyb.NewFireflyBackend(c.Backends.Firefly)
+			b, err := firefly.NewFireflyBackend(c.Backends.Firefly)
 			if err != nil {
 				return nil, fmt.Errorf("error initialising the firefly backend: %w", err)
 			}
