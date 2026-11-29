@@ -20,5 +20,5 @@ func (e *Enricher) Run(done <-chan struct{}) {}
 func (e *Enricher) WatchFlow(flowID types.FlowID) (*Poller, error) {
 	return nil, nil
 }
-func (e *Enricher) ForgetFlow(flowID types.FlowID) (time.Time, bool) { return time.Time{}, false }
-func (e *Enricher) Cleanup() error                                   { return nil }
+func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool { return false }
+func (e *Enricher) Cleanup() error                       { return nil }
