@@ -35,12 +35,6 @@ The implementation can be found at https://github.com/scitags/flowd-go.
 :   Provides the path of the configuration file. If left unspecified, it will default to `/etc/flowd-go/conf.yaml`.
     The syntax of the configuration file is explained in the **CONFIGURATION** section.
 
-`--log-level=info`
-
-:   Controls the logging verbosity. By default only messages with a verbosity of `info` and higher will be printed.
-    This option must be one of `debug`, `info`, `warn` or `error`. If a wrong level is specified the default of
-    `info` will be used.
-
 `--log-time`
 
 :   Controls whether timestamps are included in the log entries or not. If this option is set, the first entry in
@@ -393,6 +387,18 @@ its default value is enclosed in braces (`{}`).
 **workDir [string] {"/var/cache/flowd-go"}**
 
 :   The directory where flowd-go will drop cache's and otherwise persistent files.
+
+**logLevel [string] {"info"}**
+
+:   The log level for the program. It **must** be one of `trace`, `debug`, `info`, `warn`, `error` where each
+    level is increasingly more verbose.
+
+**staleThreshold [string] {"1h"}**
+
+:   The period of time after which to consider a flow stale, forcing its removal. The backends will behave as
+    if the flow had terminated gracefully (i.e. triggered by a plugin). The duration should be a sequence of
+    positive numbers and an optional unit suffix such as `s`, `m`, `h`... Details on the accepted format can
+    be found on https://pkg.go.dev/time#ParseDuration. Negative threshold are rejected.
 
 **plugins [object]**
 
