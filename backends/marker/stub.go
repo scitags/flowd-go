@@ -19,14 +19,14 @@ func (b *MarkerBackend) String() string {
 	return "eBPF stub"
 }
 
-// Just implement the glowd.Backend interface
+// Just implement the types.Backend interface
 func (b *MarkerBackend) Init() error {
 	return nil
 }
-
-func (b *MarkerBackend) Run(<-chan struct{}, <-chan types.FlowID) {
+func (b *MarkerBackend) FlowStart(types.FlowID, uint64, <-chan *types.FlowInfo) chan types.FlowUsage {
+	return nil
 }
-
+func (b *MarkerBackend) FlowEnd(types.FlowID, uint64, chan types.FlowUsage) {}
 func (b *MarkerBackend) Cleanup() error {
 	return nil
 }
