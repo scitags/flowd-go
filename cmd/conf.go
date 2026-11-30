@@ -78,6 +78,10 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		if err != nil {
 			return fmt.Errorf("error parsing stale threshold: %w", err)
 		}
+
+		if p < 0 {
+			return fmt.Errorf("cannot specify a negative duration")
+		}
 		def.StaleThreshold = p
 	}
 
