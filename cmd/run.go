@@ -226,14 +226,6 @@ func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, back
 			b.FlowEnd(*endFlowId, flowHash, usageChans[i])
 		}
 
-		// // Dismantle flow info stuff **after** stopping flow stuff!
-		// if enricher != nil {
-		// 	slog.Debug("unwatching flow", "hash", flowHash)
-		// 	if !enricher.UnwatchFlow(*endFlowId) {
-		// 		slog.Warn("tried to unwatch a non-existent flowID", "hash", flowHash)
-		// 	}
-		// }
-
 		return
 	case <-time.Tick(staleThreshold):
 		slog.Warn("flow is stale", "hash", flowHash)
