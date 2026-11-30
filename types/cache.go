@@ -5,7 +5,7 @@ import (
 )
 
 type Entry struct {
-	C chan *FlowID
+	C chan any
 }
 
 // Type FlowCache synchronises access to an embedded map by
@@ -20,31 +20,41 @@ func NewFlowCache(cap int) *FlowCache {
 	return &FlowCache{cache: make(map[uint64]Entry, cap)}
 }
 
-func (fc *FlowCache) Get(key uint64) (Entry, bool) {
+func (fc *FlowCache) Send(key uint64, v any) bool {
 	fc.Lock()
-	cache, ok := fc.cache[key]
-	fc.Unlock()
-	return cache, ok
+	defer fc.Unlock()
+	e, ok := fc.cache[key]
+	if !ok {
+		return false
+	}
+	e.C <- v
+	return true
 }
 
 func (fc *FlowCache) Insert(key uint64) (Entry, bool) {
-	e := Entry{
-		C: make(chan *FlowID),
+	n := Entry{
+		C: make(chan any),
 	}
 
 	fc.Lock()
-	_, ok := fc.cache[key]
+	defer fc.Unlock()
+	e, ok := fc.cache[key]
 	if !ok {
-		fc.cache[key] = e
+		fc.cache[key] = n
+		e = n
 	}
-	fc.Unlock()
 
 	return e, ok
 }
 
-func (fc *FlowCache) Remove(key uint64) {
+func (fc *FlowCache) Remove(key uint64) bool {
 	fc.Lock()
-	close(fc.cache[key].C)
+	defer fc.Unlock()
+	e, ok := fc.cache[key]
+	if !ok {
+		return false
+	}
+	close(e.C)
 	delete(fc.cache, key)
-	fc.Unlock()
+	return true
 }

@@ -134,12 +134,10 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 				go b.serveFlow(cacheEntry.C, flowID)
 
 			case types.END:
-				cacheEntry, ok := b.flowCache.Get(flowHash)
-				if !ok {
+				if !b.flowCache.Send(flowHash, &flowID) {
 					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
 					continue
 				}
-				cacheEntry.C <- &flowID
 			default:
 				slog.Error("wrong flow state made it here", "flowHash", flowHash, "State", flowID.State)
 			}
@@ -150,7 +148,7 @@ func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 	}
 }
 
-func (b *MarkerBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.FlowID) {
+func (b *MarkerBackend) serveFlow(fc <-chan any, startFlowID types.FlowID) {
 	flowHash := types.HashFlowID(startFlowID)
 	defer b.flowCache.Remove(flowHash)
 

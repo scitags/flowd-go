@@ -87,12 +87,10 @@ func (b *FireflyBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 
 			case types.END:
 				slog.Debug("got an end flowID", "flowHash", flowHash)
-				cacheEntry, ok := b.flowCache.Get(flowHash)
-				if !ok {
+				if !b.flowCache.Send(flowHash, &flowID) {
 					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
 					continue
 				}
-				cacheEntry.C <- &flowID
 			default:
 				slog.Warn("received flowID with wrong state", "flowHash", flowHash, "state", flowID.State)
 			}
@@ -104,7 +102,7 @@ func (b *FireflyBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
 	}
 }
 
-func (b *FireflyBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.FlowID) {
+func (b *FireflyBackend) serveFlow(fc <-chan any, startFlowID types.FlowID) {
 	// Correlate every log message with the flow hash
 	startFlowIDHash := types.HashFlowID(startFlowID)
 
@@ -146,7 +144,12 @@ func (b *FireflyBackend) serveFlow(fc <-chan *types.FlowID, startFlowID types.Fl
 				break
 			}
 		}
-		if err := b.buildAndSendFirefly(*endFlowID, usage); err != nil {
+		endFlowIDAux, ok := endFlowID.(*types.FlowID)
+		if !ok {
+			slog.Warn("cannot cast any to flowID", "hash", startFlowIDHash)
+			return
+		}
+		if err := b.buildAndSendFirefly(*endFlowIDAux, usage); err != nil {
 			slog.Error("error sending end firefly", "flowHash", startFlowIDHash, "err", err)
 		}
 		return

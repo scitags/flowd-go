@@ -29,7 +29,7 @@ type Enricher struct {
 
 	wg *sync.WaitGroup
 
-	cache FlowCache
+	cache *types.FlowCache
 }
 
 func (e *Enricher) String() string {
@@ -123,7 +123,7 @@ func NewEnricher(conf *Config) (*Enricher, error) {
 	// Sync the reader goroutine
 	e.wg = &sync.WaitGroup{}
 
-	e.cache = *NewFlowCache(10)
+	e.cache = types.NewFlowCache(10)
 
 	return &e, nil
 }
@@ -186,21 +186,13 @@ func (e *Enricher) Run(done <-chan struct{}) {
 			},
 		)
 
-		// Be sure to unlock m on **every** path...
-		poller, m, ok := e.cache.GetLock(hash)
-		if !ok {
-			slog.Warn("got information for nonexistent flow", "hash", hash)
-			m.Unlock()
-			continue
+		if !e.cache.Send(hash, &fi) {
+			slog.Warn("got information for nonexistent flow", "src", tcpInfo.SrcPort, "dst", tcpInfo.DstPort)
 		}
-
-		poller.C <- &fi
-
-		m.Unlock()
 	}
 }
 
-func (e *Enricher) WatchFlow(flowID types.FlowID) (*Entry, error) {
+func (e *Enricher) WatchFlow(flowID types.FlowID) (*types.Entry, error) {
 	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
 	if err := e.coll.Maps[MAP_NAME].Update(spec, byte(0xFF), ebpf.UpdateAny); err != nil {
 		return nil, fmt.Errorf("error inserting flow spec into eBPF map: %w", err)
@@ -214,7 +206,7 @@ func (e *Enricher) WatchFlow(flowID types.FlowID) (*Entry, error) {
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),
 		},
 	)
-	slog.Debug("watching flow", "hash", hash)
+	slog.Debug("watching flow", "hash", types.HashFlowID(flowID))
 
 	entry, ok := e.cache.Insert(hash)
 	if ok {

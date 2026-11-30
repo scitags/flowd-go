@@ -40,10 +40,11 @@ func cleanupEnricher(e *enricher.Enricher) {
 //     sending information on each dispatch channel.
 //
 // WARN: this function is a (potential) offender when it comes to deadlocks!
-func broadcastEnrichment(sourceChannel <-chan *types.FlowInfo, dispatchChannels []chan *types.FlowInfo, hash uint64) {
+func broadcastEnrichment(sourceChannel <-chan any, dispatchChannels []chan *types.FlowInfo, hash uint64) {
 	slog.Debug("starting enrichment broadcast", "hash", hash)
 	for {
-		fi, ok := <-sourceChannel
+		fii, ok := <-sourceChannel
+
 		slog.Debug("got flow information to broadcast", "hash", hash)
 
 		// If the source channel is closed, tear receivers down
@@ -57,6 +58,12 @@ func broadcastEnrichment(sourceChannel <-chan *types.FlowInfo, dispatchChannels 
 
 			slog.Debug("stopping enrichment broadcast", "hash", hash)
 			return
+		}
+
+		fi, ok := fii.(*types.FlowInfo)
+		if !ok {
+			slog.Warn("error casting any to *types.FlowInfo", "hash", hash)
+			continue
 		}
 
 		// Send the flow information to all receivers
