@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/goccy/go-yaml"
 	fireflyBackend "github.com/scitags/flowd-go/backends/firefly"
@@ -22,6 +23,9 @@ type Config struct {
 	WorkDir     string     `yaml:"workDir"`
 	LogLevelRaw string     `yaml:"logLevel"`
 	LogLevel    slog.Level `yaml:"-"`
+
+	StaleThresholdRaw string        `yaml:"staleThreshold"`
+	StaleThreshold    time.Duration `yaml:"-"`
 
 	Plugins *struct {
 		Np        *np.Config            `yaml:"namedPipe"`
@@ -53,9 +57,10 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 	type config Config
 
 	def := &config{
-		PidPath:  "/var/run/flowd-go.pid",
-		WorkDir:  "/var/cache/flowd-go",
-		LogLevel: slog.LevelInfo,
+		PidPath:        "/var/run/flowd-go.pid",
+		WorkDir:        "/var/cache/flowd-go",
+		LogLevel:       slog.LevelInfo,
+		StaleThreshold: 1 * time.Hour,
 	}
 
 	if err := yaml.Unmarshal(b, def); err != nil {
@@ -67,6 +72,14 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		return fmt.Errorf("wrong log level %q", def.LogLevelRaw)
 	}
 	def.LogLevel = logLevel
+
+	if def.StaleThresholdRaw != "" {
+		p, err := time.ParseDuration(def.StaleThresholdRaw)
+		if err != nil {
+			return fmt.Errorf("error parsing stale threshold: %w", err)
+		}
+		def.StaleThreshold = p
+	}
 
 	*c = Config(*def)
 

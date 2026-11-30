@@ -54,41 +54,26 @@ func NewPrometheusBackend(c *Config) (*PrometheusBackend, error) {
 		Handler: handler,
 	})
 
-	return &b, nil
-}
-
-func (b *PrometheusBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
-	logger.Debug("running the prometheus backend")
-
-	// Start the servers!
+	slog.Debug("starting servers")
 	for _, server := range b.servers {
 		go func() {
 			if err := server.ListenAndServe(); err != nil {
-				logger.Info("stopped listening", "err", err)
+				slog.Info("stopped listening", "err", err)
 			}
 		}()
 	}
 
-	for {
-		select {
-		case flowID, ok := <-inChan:
-			if !ok {
-				logger.Warn("somebody closed the input channel!")
-				return
-			}
-			logger.Debug("got a flowID", "flowID", flowID)
+	return &b, nil
+}
 
-			switch flowID.State {
-			case types.START:
-				if flowID.FlowInfoChan != nil {
-					go b.periodicUpdate(flowID)
-				}
-			}
-		case <-done:
-			logger.Debug("cleanly exiting the prometheus backend")
-			return
-		}
-	}
+func (b *PrometheusBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FlowUsage {
+	slog.Debug("start serving flow", "hash", flowHash, "backend", b.String())
+	go b.periodicUpdate(f, fic)
+	return nil
+}
+
+func (b *PrometheusBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FlowUsage) {
+	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
 }
 
 func (b *PrometheusBackend) Cleanup() error {
@@ -107,12 +92,12 @@ func (b *PrometheusBackend) Cleanup() error {
 	return errs
 }
 
-func (b *PrometheusBackend) periodicUpdate(f types.FlowID) {
+func (b *PrometheusBackend) periodicUpdate(f types.FlowID, fic <-chan *types.FlowInfo) {
 	logger.Debug("starting periodic prometheus goroutine", "flowID", f)
 
 	labels := b.m.newLabels(f)
 
-	for fi := range f.FlowInfoChan {
+	for fi := range fic {
 		b.m.update(labels, fi)
 	}
 

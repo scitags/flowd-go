@@ -2,16 +2,17 @@ package firefly
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/scitags/flowd-go/types"
 )
 
-func (b *FireflyBackend) periodicFFs(f types.FlowID) {
+func (b *FireflyBackend) periodicFFs(f types.FlowID, fic <-chan *types.FlowInfo) {
 	slog.Debug("starting periodic firefly goroutine", "flowID", f)
 	ff := types.Firefly{}
 	f.State = types.ONGOING
 
-	for fi := range f.FlowInfoChan {
+	for fi := range fic {
 		fi.Mode = b.EnrichmentMode
 
 		ff = types.NewFirefly(f, fi, nil)
@@ -31,12 +32,20 @@ func (b *FireflyBackend) periodicFFs(f types.FlowID) {
 }
 
 func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.FlowUsage) {
+	// Cleanup on exit
+	defer close(uc)
+
 	for fi := range fic {
 		slog.Debug("got tcp event on endEvent", "state", types.State(fi.NewState))
 
 		// Wait for fic closure for cleanup!
 		if types.State(fi.NewState) == types.TCP_CLOSE {
-			uc <- types.FlowUsage{Sent: fi.TCPInfo.Bytes_sent, Received: fi.TCPInfo.Bytes_received}
+			select {
+			case uc <- types.FlowUsage{Sent: fi.TCPInfo.Bytes_sent, Received: fi.TCPInfo.Bytes_received}:
+
+			// Give the backend 30 seconds to catch up
+			case <-time.Tick(30 * time.Second):
+			}
 		}
 	}
 }

@@ -42,23 +42,8 @@ func cleanupEnricher(e *enricher.Enricher) {
 // WARN: this function is a (potential) offender when it comes to deadlocks!
 func broadcastEnrichment(sourceChannel <-chan any, dispatchChannels []chan *types.FlowInfo, hash uint64) {
 	slog.Debug("starting enrichment broadcast", "hash", hash)
-	for {
-		fii, ok := <-sourceChannel
-
+	for fii := range sourceChannel {
 		slog.Debug("got flow information to broadcast", "hash", hash)
-
-		// If the source channel is closed, tear receivers down
-		if !ok {
-			slog.Debug("beginning tear down of enrichment broadcast", "hash", hash)
-
-			for _, c := range dispatchChannels {
-				slog.Debug("closing enrichment broadcast channel", "hash", hash)
-				close(c)
-			}
-
-			slog.Debug("stopping enrichment broadcast", "hash", hash)
-			return
-		}
 
 		fi, ok := fii.(*types.FlowInfo)
 		if !ok {
@@ -72,4 +57,14 @@ func broadcastEnrichment(sourceChannel <-chan any, dispatchChannels []chan *type
 			c <- fi
 		}
 	}
+
+	slog.Debug("beginning tear down of enrichment broadcast", "hash", hash)
+	for _, c := range dispatchChannels {
+		slog.Debug("closing enrichment broadcast channel", "hash", hash)
+		close(c)
+	}
+
+	slog.Debug("stopping enrichment broadcast", "hash", hash)
+	return
+
 }

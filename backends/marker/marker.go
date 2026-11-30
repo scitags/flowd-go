@@ -29,8 +29,6 @@ type MarkerBackend struct {
 	coll *ebpf.Collection
 	nl   *NetlinkClient
 	rGen *rand.Rand
-
-	flowCache types.FlowCache
 }
 
 func (b *MarkerBackend) String() string {
@@ -85,8 +83,19 @@ func NewMarkerBackend(c *Config) (*MarkerBackend, error) {
 	// Time to create the qdiscs and attach the program.
 	for _, iface := range b.TargetInterfaces {
 		if err := b.nl.CreateFilterQdisc(iface); err != nil {
-			b.Cleanup()
-			return nil, fmt.Errorf("error creating the clsact qdisc for interface %q: %w", iface, err)
+			// Try to remove and recreate the qdisc
+			if b.RemoveQdisc {
+				if err := b.nl.RemoveFilterQdisc(iface); err != nil {
+					return nil, fmt.Errorf("error forcefully removing clsact qdisc for interface %q: %w", iface, err)
+				}
+				if err := b.nl.CreateFilterQdisc(iface); err != nil {
+					b.Cleanup()
+					return nil, fmt.Errorf("error creating the clsact qdisc for interface %q: %w", iface, err)
+				}
+			} else {
+				b.Cleanup()
+				return nil, fmt.Errorf("error creating the clsact qdisc for interface %q: %w", iface, err)
+			}
 		}
 
 		if err := b.nl.AttachEbpfProgram(iface, coll.Programs[PROG_NAME], true); err != nil {
@@ -99,106 +108,56 @@ func NewMarkerBackend(c *Config) (*MarkerBackend, error) {
 	slog.Debug("initialising the random number generator")
 	b.rGen = rand.New(rand.NewSource(time.Now().UnixNano()))
 
-	b.flowCache = *types.NewFlowCache(100)
-
 	return &b, nil
 }
 
-func (b *MarkerBackend) Run(done <-chan struct{}, inChan <-chan types.FlowID) {
-	slog.Debug("running the marker backend")
+func (b *MarkerBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FlowUsage {
+	slog.Debug("start serving flow", "hash", flowHash, "backend", b.String())
 
-	for {
-		select {
-		case flowID, ok := <-inChan:
-			if !ok {
-				slog.Warn("somebody closed the input channel!")
-				return
-			}
+	flowTag := b.genFlowTag(f.Experiment, f.Activity)
 
-			flowHash := types.HashFlowID(flowID)
-
-			slog.Debug("got a flowID", "flowHash", flowHash, "src", flowID.Src, "dst", flowID.Dst)
-
-			if flowID.Family != types.IPv6 {
-				slog.Debug("ignoring IPv4 flow", "flowHash", flowHash)
-				continue
-			}
-
-			switch flowID.State {
-			case types.START:
-				cacheEntry, ok := b.flowCache.Insert(flowHash)
-				if ok {
-					slog.Warn("flowID was already in cache", "flowHash", flowHash)
-					continue
-				}
-				go b.serveFlow(cacheEntry.C, flowID)
-
-			case types.END:
-				if !b.flowCache.Send(flowHash, &flowID) {
-					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
-					continue
-				}
-			default:
-				slog.Error("wrong flow state made it here", "flowHash", flowHash, "State", flowID.State)
-			}
-		case <-done:
-			slog.Debug("cleanly exiting the ebpf backend")
-			return
-		}
-	}
-}
-
-func (b *MarkerBackend) serveFlow(fc <-chan any, startFlowID types.FlowID) {
-	flowHash := types.HashFlowID(startFlowID)
-	defer b.flowCache.Remove(flowHash)
-
-	slog.Debug("started flow-serving goroutine", "flowHash", flowHash)
-
-	flowTag := b.genFlowTag(startFlowID.Experiment, startFlowID.Activity)
-
-	rawDstIPHi, rawDstIPLo := extractHalves(startFlowID.Dst.Addr())
+	rawDstIPHi, rawDstIPLo := extractHalves(f.Dst.Addr())
 	ebpfFlowHash := FlowFourTuple{
 		IPv6Hi:  rawDstIPHi,
 		IPv6Lo:  rawDstIPLo,
-		DstPort: uint32(startFlowID.Dst.Port()),
-		SrcPort: uint32(startFlowID.Src.Port()),
+		DstPort: uint32(f.Dst.Port()),
+		SrcPort: uint32(f.Src.Port()),
 	}
 
 	if err := b.coll.Maps[MAP_NAME].Update(ebpfFlowHash, flowTag, ebpf.UpdateAny); err != nil {
-		slog.Error("error inserting map value, won't mark traffic", "flowHash", flowHash, "err", err, "ebpfFlowHash", ebpfFlowHash, "flowTag", flowTag)
-		return
+		slog.Error("error inserting map value, won't mark traffic", "hash", flowHash, "err", err, "ebpfFlowHash", ebpfFlowHash, "flowTag", flowTag)
+		return nil
 	}
-	slog.Debug("inserted map entry", "flowHash", flowHash, "ebpfFlowHash", ebpfFlowHash, "flowTag", flowTag)
-
-	// Make sure the key is always deleted from the eBPF map
-	defer func() {
-		if err := b.coll.Maps[MAP_NAME].Delete(ebpfFlowHash); err != nil {
-			slog.Error("error deleting map entry", "flowHash", flowHash, "err", err, "ebpfFlowHash", ebpfFlowHash)
-		}
-		slog.Debug("deleted map entry", "flowHash", flowHash, "ebpfFlowHash", ebpfFlowHash)
-
-	}()
+	slog.Debug("inserted map entry", "hash", flowHash, "ebpfFlowHash", ebpfFlowHash, "flowTag", flowTag)
 
 	// We need to ingest flow information not to block broadcasting!
 	go func() {
-		if startFlowID.FlowInfoChan == nil {
+		if fic == nil {
 			return
 		}
-		for fi := range startFlowID.FlowInfoChan {
-			slog.Debug("got flow info", "flowHash", flowHash, "fi.Cong", fi.Cong)
+		for fi := range fic {
+			slog.Debug("got flow info", "hash", flowHash, "fi.Cong", fi.Cong)
 		}
 	}()
 
-	select {
-	case <-fc:
-		slog.Debug("cleanly stopping marking", "flowHash", flowHash, "ebpfFlowHash", ebpfFlowHash)
-		return
+	return nil
+}
 
-	// This flowID is stale...
-	case <-time.Tick(b.StaleThreshold):
-		slog.Debug("flow's stale, stopping marking", "flowHash", flowHash, "ebpfFlowHash", ebpfFlowHash)
-		return
+func (b *MarkerBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FlowUsage) {
+	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
+
+	rawDstIPHi, rawDstIPLo := extractHalves(f.Dst.Addr())
+	ebpfFlowHash := FlowFourTuple{
+		IPv6Hi:  rawDstIPHi,
+		IPv6Lo:  rawDstIPLo,
+		DstPort: uint32(f.Dst.Port()),
+		SrcPort: uint32(f.Src.Port()),
 	}
+
+	if err := b.coll.Maps[MAP_NAME].Delete(ebpfFlowHash); err != nil {
+		slog.Error("error deleting map entry", "hash", flowHash, "err", err, "ebpfFlowHash", ebpfFlowHash)
+	}
+	slog.Debug("deleted map entry", "hash", flowHash, "ebpfFlowHash", ebpfFlowHash)
 }
 
 func (b *MarkerBackend) Cleanup() error {

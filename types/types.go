@@ -22,9 +22,6 @@ type FlowID struct {
 	CurrentTs   time.Time
 	Info        FlowInfo
 	Application string
-
-	// Internal communication fields
-	FlowInfoChan <-chan *FlowInfo
 }
 
 func (f FlowID) String() string {
@@ -116,7 +113,8 @@ func ParseFlowState(flowState string) (FlowState, bool) {
 }
 
 type Backend interface {
-	Run(<-chan struct{}, <-chan FlowID)
+	FlowStart(FlowID, uint64, <-chan *FlowInfo) chan FlowUsage
+	FlowEnd(FlowID, uint64, chan FlowUsage)
 	Cleanup() error
 	String() string
 }

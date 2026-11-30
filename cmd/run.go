@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/scitags/flowd-go/enricher"
 	"github.com/scitags/flowd-go/types"
 	"github.com/spf13/cobra"
 )
@@ -96,7 +97,6 @@ func run(cmd *cobra.Command, args []string) {
 
 	chs := channels{
 		plugins:    make([]chan types.FlowID, 0, len(plugins)),
-		backends:   make([]chan types.FlowID, 0, len(backends)),
 		aggFlowIDs: make(chan types.FlowID),
 		done:       make(chan struct{}),
 		signals:    make(chan os.Signal, 1),
@@ -105,11 +105,6 @@ func run(cmd *cobra.Command, args []string) {
 	for i, plugin := range plugins {
 		chs.plugins = append(chs.plugins, make(chan types.FlowID))
 		go plugin.Run(chs.done, chs.plugins[i])
-	}
-
-	for i, backend := range backends {
-		chs.backends = append(chs.backends, make(chan types.FlowID))
-		go backend.Run(chs.done, chs.backends[i])
 	}
 
 	if enricher != nil {
@@ -128,6 +123,8 @@ func run(cmd *cobra.Command, args []string) {
 			}
 		}(ch, i)
 	}
+
+	flowCache := types.NewFlowCache(100)
 
 	// Set up the machinery for catching SIGINT (i.e. os.Interrupt) and SIGTERM
 	// which will be sent by SystemD when stopping/restarting the service.
@@ -149,51 +146,97 @@ func run(cmd *cobra.Command, args []string) {
 			flowHash := types.HashFlowID(flowID)
 
 			slog.Info("handling flowID", "hash", flowHash, "state", flowID.State, "src", flowID.Src, "dst", flowID.Dst)
-			dispatchChans := []chan *types.FlowInfo{}
 			switch flowID.State {
 			case types.START:
-				if flowID.StartTs == (time.Time{}) {
-					flowID.StartTs = time.Now().UTC()
+				entry, ok := flowCache.Insert(flowHash)
+				if ok {
+					slog.Warn("flowID was already in cache", "flowHash", flowHash)
+					continue
 				}
 
-				if enricher != nil {
-					p, err := enricher.WatchFlow(flowID)
-					if err != nil {
-						slog.Error("error watching flow", "hash", flowHash, "err", err)
-						continue
-					}
-
-					for i := 0; i < len(backends); i++ {
-						dispatchChans = append(dispatchChans, make(chan *types.FlowInfo))
-					}
-
-					go broadcastEnrichment(p.C, dispatchChans, types.HashFlowID(flowID))
-				}
+				go serveFlow(flowCache, flowID, flowHash, backends, enricher, entry.C, conf.StaleThreshold)
 
 			case types.END:
-				if flowID.EndTs == (time.Time{}) {
-					flowID.EndTs = time.Now().UTC()
-				}
-
-				if enricher != nil {
-					slog.Debug("unwatching flow", "hash", flowHash)
-					if !enricher.UnwatchFlow(flowID) {
-						slog.Warn("tried to unwatch a non-existent flowID", "hash", flowHash)
-					}
+				if !flowCache.Send(flowHash, &flowID) {
+					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
 				}
 			}
 
-			slog.Debug("dispatching flowID to backends", "hash", flowHash)
-			for i, ch := range chs.backends {
-				if flowID.State == types.START && enricher != nil {
-					flowID.FlowInfoChan = dispatchChans[i]
-				}
-				ch <- flowID
-			}
 		case s := <-chs.signals:
 			slog.Info("shutting down", "signal", s)
 			close(chs.done)
 			return
 		}
+	}
+}
+
+func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, backends []types.Backend, enricher *enricher.Enricher, fc <-chan any, staleThreshold time.Duration) {
+	defer func() {
+		slog.Debug("removing cache entry", "hash", flowHash)
+		flowCache.Remove(flowHash)
+	}()
+
+	if f.StartTs == (time.Time{}) {
+		f.StartTs = time.Now().UTC()
+	}
+
+	dispatchChans, usageChans := make([]chan *types.FlowInfo, len(backends)), make([]chan types.FlowUsage, len(backends))
+	if enricher != nil {
+		p, err := enricher.WatchFlow(f)
+		if err != nil {
+			slog.Error("error watching flow", "hash", flowHash, "err", err)
+			return
+		}
+
+		for i := 0; i < len(backends); i++ {
+			dispatchChans[i] = make(chan *types.FlowInfo)
+		}
+
+		go broadcastEnrichment(p.C, dispatchChans, flowHash)
+
+		defer func() {
+			slog.Debug("unwatching flow", "hash", flowHash)
+			if !enricher.UnwatchFlow(f) {
+				slog.Warn("tried to unwatch a non-existent flowID", "hash", flowHash)
+			}
+
+		}()
+	}
+
+	slog.Debug("dispatching flowID to backends", "hash", flowHash, "state", f.State)
+	for i, b := range backends {
+		usageChans[i] = b.FlowStart(f, flowHash, dispatchChans[i])
+	}
+
+	select {
+	case aux := <-fc:
+		endFlowId, ok := aux.(*types.FlowID)
+		if !ok {
+			slog.Error("cannot cast any to *types.FlowID", "hash", flowHash)
+			return
+		}
+
+		endFlowId.StartTs = f.StartTs
+		if endFlowId.EndTs == (time.Time{}) {
+			endFlowId.EndTs = time.Now().UTC()
+		}
+
+		slog.Debug("dispatching flowID to backends", "hash", flowHash, "state", endFlowId.State)
+		for i, b := range backends {
+			b.FlowEnd(*endFlowId, flowHash, usageChans[i])
+		}
+
+		// // Dismantle flow info stuff **after** stopping flow stuff!
+		// if enricher != nil {
+		// 	slog.Debug("unwatching flow", "hash", flowHash)
+		// 	if !enricher.UnwatchFlow(*endFlowId) {
+		// 		slog.Warn("tried to unwatch a non-existent flowID", "hash", flowHash)
+		// 	}
+		// }
+
+		return
+	case <-time.Tick(staleThreshold):
+		slog.Warn("flow is stale", "hash", flowHash)
+		return
 	}
 }
