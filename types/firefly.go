@@ -135,9 +135,7 @@ func (f *Firefly) PopulateTimeStamps(flowID FlowID) {
 		slog.Error("flowID has no end time", "flowID", flowID)
 	}
 
-	if flowID.State == ONGOING {
-		f.FlowLifecycle.CurrentTime = time.Now().UTC().Format(TIME_FORMAT)
-	}
+	f.FlowLifecycle.CurrentTime = time.Now().UTC().Format(TIME_FORMAT)
 }
 
 // A SlimFirefly represents a firefly containing only a flow ID. This type is
