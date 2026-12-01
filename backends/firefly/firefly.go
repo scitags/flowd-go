@@ -61,6 +61,15 @@ func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *
 		}
 	}
 
+	// Rewrite private source IP address
+	if len(b.pubIpMap) > 0 {
+		pubIp, ok := b.pubIpMap[f.Src.Addr()]
+		if ok {
+			slog.Debug("rewriting private ip", "privIp", f.Src.Addr(), "pubIp", pubIp)
+			f.Src = netip.AddrPortFrom(pubIp, f.Src.Port())
+		}
+	}
+
 	slog.Debug("sending firefly", "hash", flowHash, "state", f.State)
 	if err := b.buildAndSendFirefly(f, nil); err != nil {
 		slog.Error("error sending start firefly", "hash", flowHash, "err", err)
