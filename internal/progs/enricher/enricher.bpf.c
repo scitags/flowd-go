@@ -40,8 +40,8 @@ static __always_inline int handleOp(struct bpf_sock_ops *ctx, bool ignorePollThr
 	struct tcp_sock *tp;
 	struct flowd_tcp_info *tcpi;
 
-	// Only bother with IPv6 traffic
-	if (ctx->family != AF_INET6)
+	// Only bother with IPv{4,6} traffic
+	if (ctx->family != AF_INET6 && ctx->family != AF_INET)
 		return 1;
 
 	// Declare the struct we'll use to index the map
