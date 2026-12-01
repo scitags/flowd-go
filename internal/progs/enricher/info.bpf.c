@@ -175,8 +175,11 @@ static __always_inline void tcp_get_info(struct tcp_sock *tp, __u32 state, __u32
 	 *   1: https://elixir.bootlin.com/linux/v5.14/source/kernel/Kconfig.hz
 	 *   2: https://www.man7.org/linux/man-pages/man5/proc_config.gz.5.html
 	 */
-	bpf_printk("rto: %llu", jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_rto)));
-	bpf_printk("ato: %llu", jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_ack.ato)));
+
+	#ifdef FLOWD_DEBUG
+		bpf_printk("rto: %llu", jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_rto)));
+		bpf_printk("ato: %llu", jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_ack.ato)));
+	#endif
 
 	info->tcpi_rto = jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_rto));
 	info->tcpi_ato = jiffies_to_usecs(BPF_CORE_READ(icsk, icsk_ack.ato));
