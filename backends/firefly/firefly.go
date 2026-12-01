@@ -54,7 +54,7 @@ func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *
 		if b.OnlyEnd {
 			slog.Debug("starting endEvent goroutine", "hash", flowHash)
 			usageChan = make(chan types.FlowUsage)
-			go b.endEvent(fic, usageChan)
+			go b.endEvent(fic, usageChan, flowHash)
 		} else {
 			slog.Debug("starting periodicFFs goroutine", "hash", flowHash)
 			go b.periodicFFs(f, fic)
@@ -74,14 +74,14 @@ func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan
 
 	var usage *types.FlowUsage = nil
 	if usageChan != nil {
-		slog.Debug("waiting for usage info for up to 30 seconds...", "hash", flowHash)
+		slog.Debug("waiting to receive usage info for up to 180 seconds", "hash", flowHash)
 		select {
 		case u := <-usageChan:
 			slog.Debug("got usage info", "hash", flowHash, "sent", u.Sent, "received", u.Received)
 			usage = &u
 			break
-		case <-time.Tick(time.Duration(30 * time.Second)):
-			slog.Debug("30 seconds elapsed, bailing", "hash", flowHash)
+		case <-time.Tick(time.Duration(180 * time.Second)):
+			slog.Debug("180 seconds elapsed, bailing", "hash", flowHash)
 			break
 		}
 	}
