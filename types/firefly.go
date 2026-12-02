@@ -73,13 +73,29 @@ type Firefly struct {
 	} `json:"context"`
 	FlowInfo *FlowInfo  `json:"flow-info,omitempty"`
 	Usage    *FlowUsage `json:"usage,omitempty"`
+	Netlink  *FlowRtt   `json:"netlink,omitempty"`
+}
+
+// FlowUsage encodes the byte counts for sent and received traffic on a
+// given flow. It exists separately from FlowInfo to provide backwards-compatible
+// support for behaviour introduced by XRootD where these byte counts are
+// embedded in a hard-coded field.
+type FlowUsage struct {
+	Sent     uint64 `json:"sent"`
+	Received uint64 `json:"received"`
+}
+
+// FlowRtt encodes a give socket's RTT in milliseconds. It support behaviour introduced
+// by XRootD where this information is embedded in a hard-coded field.
+type FlowRtt struct {
+	Rtt float32 `json:"rtt"`
 }
 
 // Function NewFirefly will populate a Firefly with the provided information.
 // Arguments nlInfo, skOps and usage contain optional L4 statistics that can
 // be embedded in the firelfy. Argument usage controls a backwards-compatible
 // behaviour where sent and received byte counts are to be added to a different
-func NewFirefly(flowID FlowID, fi *FlowInfo, usage *FlowUsage) Firefly {
+func NewFirefly(flowID FlowID, fi *FlowInfo, finalFlowInfo *FinalFlowInfo) Firefly {
 	ff := Firefly{}
 
 	ff.Version = FIREFLY_VERSION
@@ -101,9 +117,10 @@ func NewFirefly(flowID FlowID, fi *FlowInfo, usage *FlowUsage) Firefly {
 
 	ff.FlowInfo = fi
 
-	ff.Usage = usage
-
-	// TODO: If src IP address is private, get one through STUN!
+	if finalFlowInfo != nil {
+		ff.Usage = &FlowUsage{Sent: finalFlowInfo.Sent, Received: finalFlowInfo.Received}
+		ff.Netlink = &FlowRtt{Rtt: finalFlowInfo.RttMs}
+	}
 
 	return ff
 }

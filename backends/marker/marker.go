@@ -111,7 +111,7 @@ func NewMarkerBackend(c *Config) (*MarkerBackend, error) {
 	return &b, nil
 }
 
-func (b *MarkerBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FlowUsage {
+func (b *MarkerBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FinalFlowInfo {
 	slog.Debug("start serving flow", "hash", flowHash, "backend", b.String())
 
 	flowTag := b.genFlowTag(f.Experiment, f.Activity)
@@ -143,7 +143,7 @@ func (b *MarkerBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *t
 	return nil
 }
 
-func (b *MarkerBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FlowUsage) {
+func (b *MarkerBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FinalFlowInfo) {
 	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
 
 	rawDstIPHi, rawDstIPLo := extractHalves(f.Dst.Addr())

@@ -46,14 +46,14 @@ func NewFireflyBackend(c *Config) (*FireflyBackend, error) {
 	return &b, nil
 }
 
-func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FlowUsage {
+func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FinalFlowInfo {
 	slog.Debug("start serving flow", "hash", flowHash, "backend", b.String())
 
-	var usageChan chan types.FlowUsage = nil
+	var usageChan chan types.FinalFlowInfo = nil
 	if b.Enrich && fic != nil {
 		if b.OnlyEnd {
 			slog.Debug("starting endEvent goroutine", "hash", flowHash)
-			usageChan = make(chan types.FlowUsage)
+			usageChan = make(chan types.FinalFlowInfo)
 			go b.endEvent(fic, usageChan, flowHash)
 		} else {
 			slog.Debug("starting periodicFFs goroutine", "hash", flowHash)
@@ -78,16 +78,17 @@ func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *
 	return usageChan
 }
 
-func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FlowUsage) {
+func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FinalFlowInfo) {
 	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
 
-	var usage *types.FlowUsage = nil
+	var finalFlowInfo *types.FinalFlowInfo = nil
 	if usageChan != nil {
 		slog.Debug("waiting to receive usage info for up to 180 seconds", "hash", flowHash)
 		select {
-		case u := <-usageChan:
-			slog.Debug("got usage info", "hash", flowHash, "sent", u.Sent, "received", u.Received)
-			usage = &u
+		case fi := <-usageChan:
+			slog.Debug("got usage info", "hash", flowHash,
+				"sent", finalFlowInfo.Sent, "received", finalFlowInfo.Received, "rtt", finalFlowInfo.RttMs)
+			finalFlowInfo = &fi
 			break
 		case <-time.Tick(time.Duration(180 * time.Second)):
 			slog.Debug("180 seconds elapsed, bailing", "hash", flowHash)
@@ -96,7 +97,7 @@ func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan
 	}
 
 	slog.Debug("sending firefly", "hash", flowHash, "state", f.State)
-	if err := b.buildAndSendFirefly(f, usage); err != nil {
+	if err := b.buildAndSendFirefly(f, finalFlowInfo); err != nil {
 		slog.Error("error sending end firefly", "hash", flowHash, "err", err)
 	}
 }

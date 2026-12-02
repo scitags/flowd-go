@@ -66,13 +66,13 @@ func NewPrometheusBackend(c *Config) (*PrometheusBackend, error) {
 	return &b, nil
 }
 
-func (b *PrometheusBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FlowUsage {
+func (b *PrometheusBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *types.FlowInfo) chan types.FinalFlowInfo {
 	slog.Debug("start serving flow", "hash", flowHash, "backend", b.String())
 	go b.periodicUpdate(f, fic)
 	return nil
 }
 
-func (b *PrometheusBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FlowUsage) {
+func (b *PrometheusBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FinalFlowInfo) {
 	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
 }
 

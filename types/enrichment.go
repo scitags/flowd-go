@@ -38,13 +38,11 @@ type FlowInfo struct {
 	DCTCPInfo *DCTCPInfo  `structs:"dctcpInfo,omitempty" lean:"-"`
 }
 
-// FlowUsage encodes the byte counts for sent and received traffic on a
-// given flow. It exists separately from FlowInfo to provide backwards-compatible
-// support for behaviour introduced by XRootD where these byte counts are
-// embedded in a hard-coded field.
-type FlowUsage struct {
-	Sent     uint64 `json:"sent"`
-	Received uint64 `json:"received"`
+// FinalFlowInfo conveys information acquired upon connection closure.
+type FinalFlowInfo struct {
+	Sent     uint64
+	Received uint64
+	RttMs    float32
 }
 
 // MarshalJSON implements the json.Marshaler interface. We'll simply leverage

@@ -113,8 +113,8 @@ func ParseFlowState(flowState string) (FlowState, bool) {
 }
 
 type Backend interface {
-	FlowStart(FlowID, uint64, <-chan *FlowInfo) chan FlowUsage
-	FlowEnd(FlowID, uint64, chan FlowUsage)
+	FlowStart(FlowID, uint64, <-chan *FlowInfo) chan FinalFlowInfo
+	FlowEnd(FlowID, uint64, chan FinalFlowInfo)
 	Cleanup() error
 	String() string
 }

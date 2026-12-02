@@ -180,7 +180,7 @@ func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, back
 		f.StartTs = time.Now().UTC()
 	}
 
-	dispatchChans, usageChans := make([]chan *types.FlowInfo, len(backends)), make([]chan types.FlowUsage, len(backends))
+	dispatchChans, finalFlowInfoChans := make([]chan *types.FlowInfo, len(backends)), make([]chan types.FinalFlowInfo, len(backends))
 	if enricher != nil {
 		p, err := enricher.WatchFlow(f)
 		if err != nil {
@@ -205,7 +205,7 @@ func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, back
 
 	slog.Debug("dispatching flowID to backends", "hash", flowHash, "state", f.State)
 	for i, b := range backends {
-		usageChans[i] = b.FlowStart(f, flowHash, dispatchChans[i])
+		finalFlowInfoChans[i] = b.FlowStart(f, flowHash, dispatchChans[i])
 	}
 
 	select {
@@ -223,7 +223,7 @@ func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, back
 
 		slog.Debug("dispatching flowID to backends", "hash", flowHash, "state", endFlowId.State)
 		for i, b := range backends {
-			b.FlowEnd(*endFlowId, flowHash, usageChans[i])
+			b.FlowEnd(*endFlowId, flowHash, finalFlowInfoChans[i])
 		}
 
 		return

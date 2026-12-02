@@ -23,10 +23,10 @@ func (b *MarkerBackend) String() string {
 func (b *MarkerBackend) Init() error {
 	return nil
 }
-func (b *MarkerBackend) FlowStart(types.FlowID, uint64, <-chan *types.FlowInfo) chan types.FlowUsage {
+func (b *MarkerBackend) FlowStart(types.FlowID, uint64, <-chan *types.FlowInfo) chan types.FinalFlowInfo {
 	return nil
 }
-func (b *MarkerBackend) FlowEnd(types.FlowID, uint64, chan types.FlowUsage) {}
+func (b *MarkerBackend) FlowEnd(types.FlowID, uint64, chan types.FinalFlowInfo) {}
 func (b *MarkerBackend) Cleanup() error {
 	return nil
 }

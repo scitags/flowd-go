@@ -31,7 +31,7 @@ func (b *FireflyBackend) periodicFFs(f types.FlowID, fic <-chan *types.FlowInfo)
 	slog.Debug("exiting periodic firefly goroutine", "flowID", f)
 }
 
-func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.FlowUsage, flowHash uint64) {
+func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.FinalFlowInfo, flowHash uint64) {
 	// Cleanup on exit
 	defer close(uc)
 
@@ -51,7 +51,11 @@ func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.Flow
 
 			slog.Debug("waiting for up to 180 seconds to send usage info", "hash", flowHash)
 			select {
-			case uc <- types.FlowUsage{Sent: fi.TCPInfo.Bytes_sent, Received: fi.TCPInfo.Bytes_received}:
+			case uc <- types.FinalFlowInfo{
+				Sent:     fi.TCPInfo.Bytes_sent,
+				Received: fi.TCPInfo.Bytes_received,
+				RttMs:    float32(fi.TCPInfo.Rtt) / 1000,
+			}:
 
 			// Give the backend 180 seconds to catch up
 			case <-time.Tick(180 * time.Second):

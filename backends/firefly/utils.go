@@ -24,8 +24,8 @@ func parseCollectorAddress(rawAddress string, port int) string {
 
 // Method buildAndSendFirefly is a convenience wrapper around methods buildFirefly and
 // sendFirefly to reduce code duplication at call sites.
-func (b *FireflyBackend) buildAndSendFirefly(f types.FlowID, usage *types.FlowUsage) error {
-	payload, err := b.buildFirefly(f, usage)
+func (b *FireflyBackend) buildAndSendFirefly(f types.FlowID, finalFlowInfo *types.FinalFlowInfo) error {
+	payload, err := b.buildFirefly(f, finalFlowInfo)
 	if err != nil {
 		return fmt.Errorf("error building firefly: %w", err)
 	}
@@ -38,8 +38,8 @@ func (b *FireflyBackend) buildAndSendFirefly(f types.FlowID, usage *types.FlowUs
 }
 
 // Method buildFirefly encodes the provided flowID and usage information into a firefly's payload.
-func (b *FireflyBackend) buildFirefly(flowID types.FlowID, usage *types.FlowUsage) ([]byte, error) {
-	ff := types.NewFirefly(flowID, nil, usage)
+func (b *FireflyBackend) buildFirefly(flowID types.FlowID, finalFlowInfo *types.FinalFlowInfo) ([]byte, error) {
+	ff := types.NewFirefly(flowID, nil, finalFlowInfo)
 	payload, err := ff.Payload(b.PrependSyslog)
 	if err != nil {
 		return nil, err
