@@ -36,10 +36,19 @@ func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.Flow
 	defer close(uc)
 
 	for fi := range fic {
-		slog.Debug("got tcp event on endEvent", "hash", flowHash, "state", types.State(fi.NewState))
+		newState := types.State(fi.NewState)
+
+		slog.Debug("got tcp event on endEvent", "hash", flowHash, "state", newState)
 
 		// Wait for fic closure for cleanup!
-		if types.State(fi.NewState) == types.TCP_CLOSE {
+		if newState == types.TCP_CLOSE ||
+			newState == types.TCP_CLOSE_WAIT ||
+			newState == types.TCP_CLOSING ||
+			newState == types.TCP_FIN_WAIT1 ||
+			newState == types.TCP_FIN_WAIT2 ||
+			newState == types.TCP_LAST_ACK ||
+			newState == types.TCP_TIME_WAIT {
+
 			slog.Debug("waiting for up to 180 seconds to send usage info", "hash", flowHash)
 			select {
 			case uc <- types.FlowUsage{Sent: fi.TCPInfo.Bytes_sent, Received: fi.TCPInfo.Bytes_received}:
