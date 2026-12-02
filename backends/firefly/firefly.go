@@ -78,16 +78,16 @@ func (b *FireflyBackend) FlowStart(f types.FlowID, flowHash uint64, fic <-chan *
 	return usageChan
 }
 
-func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, usageChan chan types.FinalFlowInfo) {
+func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, finalFlowInfoChan chan types.FinalFlowInfo) {
 	slog.Debug("stop serving flow", "hash", flowHash, "backend", b.String())
 
 	var finalFlowInfo *types.FinalFlowInfo = nil
-	if usageChan != nil {
+	if finalFlowInfoChan != nil {
 		slog.Debug("waiting to receive usage info for up to 180 seconds", "hash", flowHash)
 		select {
-		case fi := <-usageChan:
+		case fi := <-finalFlowInfoChan:
 			slog.Debug("got usage info", "hash", flowHash,
-				"sent", finalFlowInfo.Sent, "received", finalFlowInfo.Received, "rtt", finalFlowInfo.RttMs)
+				"sent", fi.Sent, "received", fi.Received, "rtt", fi.RttMs)
 			finalFlowInfo = &fi
 			break
 		case <-time.Tick(time.Duration(180 * time.Second)):
