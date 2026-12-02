@@ -45,6 +45,10 @@ type FinalFlowInfo struct {
 	RttMs    float32
 }
 
+func FinalFlowInfoFromTCPInfo(t *TCPInfo) FinalFlowInfo {
+	return FinalFlowInfo{Sent: t.Bytes_sent, Received: t.Bytes_received, RttMs: float32(t.Rtt) / 1000}
+}
+
 // MarshalJSON implements the json.Marshaler interface. We'll simply leverage
 // structs to play around with the struct tags in an effort to control the
 // marshalling output. The idea here is that we can choose what struct tag to

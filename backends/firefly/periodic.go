@@ -51,11 +51,7 @@ func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.Fina
 
 			slog.Debug("waiting for up to 180 seconds to send usage info", "hash", flowHash)
 			select {
-			case uc <- types.FinalFlowInfo{
-				Sent:     fi.TCPInfo.Bytes_sent,
-				Received: fi.TCPInfo.Bytes_received,
-				RttMs:    float32(fi.TCPInfo.Rtt) / 1000,
-			}:
+			case uc <- types.FinalFlowInfoFromTCPInfo(fi.TCPInfo):
 
 			// Give the backend 180 seconds to catch up
 			case <-time.Tick(180 * time.Second):

@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/scitags/flowd-go/enricher/diag"
 	"github.com/scitags/flowd-go/internal/stun"
 	"github.com/scitags/flowd-go/types"
 )
@@ -16,6 +17,7 @@ type FireflyBackend struct {
 
 	collectorConn net.Conn
 	pubIpMap      map[netip.Addr]netip.Addr
+	diagConn      *diag.Client
 }
 
 func (b *FireflyBackend) String() string {
@@ -41,6 +43,15 @@ func NewFireflyBackend(c *Config) (*FireflyBackend, error) {
 			return nil, fmt.Errorf("couldn't resolve private to public addresses: %w", err)
 		}
 		b.pubIpMap = pubIpMap
+	}
+
+	if b.Enrich && b.OnlyEnd {
+		slog.Debug("dialing diag netlink subsystem")
+		diagConn, err := diag.DialDiag()
+		if err != nil {
+			return nil, fmt.Errorf("couldn't dial netlink: %w", err)
+		}
+		b.diagConn = diagConn
 	}
 
 	return &b, nil
@@ -83,16 +94,28 @@ func (b *FireflyBackend) FlowEnd(f types.FlowID, flowHash uint64, finalFlowInfoC
 
 	var finalFlowInfo *types.FinalFlowInfo = nil
 	if finalFlowInfoChan != nil {
-		slog.Debug("waiting to receive usage info for up to 180 seconds", "hash", flowHash)
-		select {
-		case fi := <-finalFlowInfoChan:
-			slog.Debug("got usage info", "hash", flowHash,
-				"sent", fi.Sent, "received", fi.Received, "rtt", fi.RttMs)
-			finalFlowInfo = &fi
-			break
-		case <-time.Tick(time.Duration(180 * time.Second)):
-			slog.Debug("180 seconds elapsed, bailing", "hash", flowHash)
-			break
+		slog.Debug("trying to get final flow data through diag netlink subsystem", "hash", flowHash)
+		fis := b.diagConn.GetFinalFlowInfo(f)
+		if len(fis) > 0 {
+			if len(fis) != 1 {
+				slog.Warn("got more than one reply through diag, using the first", "hash", flowHash)
+			}
+			ffi := types.FinalFlowInfoFromTCPInfo(fis[0].TCPInfo)
+			slog.Debug("got usage info through diag netlink subsystem", "hash", flowHash,
+				"sent", ffi.Sent, "received", ffi.Received, "rtt", ffi.RttMs)
+			finalFlowInfo = &ffi
+		} else {
+			slog.Debug("waiting to receive flow info through ebpf for up to 180 seconds", "hash", flowHash)
+			select {
+			case fi := <-finalFlowInfoChan:
+				slog.Debug("got usage info through ebpf", "hash", flowHash,
+					"sent", fi.Sent, "received", fi.Received, "rtt", fi.RttMs)
+				finalFlowInfo = &fi
+				break
+			case <-time.Tick(time.Duration(180 * time.Second)):
+				slog.Debug("180 seconds elapsed, bailing", "hash", flowHash)
+				break
+			}
 		}
 	}
 
@@ -110,6 +133,10 @@ func (b *FireflyBackend) Cleanup() error {
 		if e := b.collectorConn.Close(); e != nil {
 			err = fmt.Errorf("error closing UDP socket: %w", e)
 		}
+	}
+
+	if b.Enrich && b.OnlyEnd {
+		b.diagConn.Close()
 	}
 
 	return err
