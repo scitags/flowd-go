@@ -56,6 +56,8 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) GetFinalFlowInfo(f types.FlowID) []types.FlowInfo {
+	slog.Debug("making diag request", "hash", types.HashFlowID(f), "family", f.Family, "sport", htons(f.Src.Port()), "dport", htons(f.Dst.Port()))
+
 	res, err := c.nl.NetDump(&diag.NetOption{
 		Family:   uint8(f.Family),
 		Protocol: unix.IPPROTO_TCP,
