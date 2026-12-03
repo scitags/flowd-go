@@ -218,12 +218,20 @@ func (e *Enricher) WatchFlow(flowID types.FlowID) (*types.Entry, error) {
 
 // Should we simply wait for an
 func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool {
+	fullHash := types.HashFlowID(flowID)
+
+	slog.Debug("removing flow from ebpf map", "hash", fullHash)
+	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
+	if err := e.coll.Maps[MAP_NAME].Delete(spec); err != nil {
+		slog.Warn("error deleting flow spec from ebpf map", "hash", fullHash, "err", err)
+	}
+
 	hash := types.HashFlowID(
 		types.FlowID{
 			Src: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Src.Port()),
 			Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), flowID.Dst.Port()),
 		},
 	)
-	slog.Debug("marking flow for removal", "hash", hash)
+	slog.Debug("marking flow for removal", "hash", fullHash, "slimHash", hash)
 	return e.cache.Remove(hash)
 }

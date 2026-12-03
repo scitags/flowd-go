@@ -70,16 +70,6 @@ static __always_inline int handleOp(struct bpf_sock_ops *ctx, bool ignorePollThr
 		bpf_printk("handling event: srcPort: %d, dstPort: %u", fSpec.sPort, fSpec.dPort);
 	#endif
 
-
-	// If the connection is closing remove the element from the map
-	if (ctx->args[1] == TCP_CLOSE || ctx->args[1] == TCP_CLOSE_WAIT || ctx->args[1] == TCP_FIN_WAIT1 || ctx->args[1] == TCP_TIME_WAIT) {
-		if (bpf_map_delete_elem(&flowsToFollow, &fSpec)) {
-			#ifdef FLOWD_DEBUG
-				bpf_printk("error deleting the flow from the flowsToFollow map: dst: %d; src: %d", bpf_ntohl(ctx->remote_port), ctx->local_port);
-			#endif
-		}
-	}
-
 	#ifdef FLOWD_POLL
 		__u64 *next_dump;
 		__u64 now;
