@@ -193,9 +193,18 @@ func (e *Enricher) Run(done <-chan struct{}) {
 }
 
 func (e *Enricher) WatchFlow(flowID types.FlowID) (*types.Entry, error) {
-	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
-	if err := e.coll.Maps[MAP_NAME].Update(spec, byte(0xFF), ebpf.UpdateAny); err != nil {
+	if err := e.coll.Maps[MAP_NAME].Update(
+		FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}, byte(0xFF), ebpf.UpdateAny,
+	); err != nil {
 		return nil, fmt.Errorf("error inserting flow spec into eBPF map: %w", err)
+	}
+
+	// Insert a 'mirrored' version of the {src,dst} port pair to handle the case where the machine
+	// we're running on **receives** the transfer.
+	if err := e.coll.Maps[MAP_NAME].Update(
+		FlowSpec{DstPort: uint32(flowID.Src.Port()), SrcPort: uint32(flowID.Dst.Port())}, byte(0xFF), ebpf.UpdateAny,
+	); err != nil {
+		return nil, fmt.Errorf("error inserting mirror flow spec into eBPF map: %w", err)
 	}
 
 	// eBPF samples only contain port numbers (even though they could contain IP addresses too...)
@@ -221,8 +230,11 @@ func (e *Enricher) UnwatchFlow(flowID types.FlowID) bool {
 	fullHash := types.HashFlowID(flowID)
 
 	slog.Debug("removing flow from ebpf map", "hash", fullHash)
-	spec := FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}
-	if err := e.coll.Maps[MAP_NAME].Delete(spec); err != nil {
+	if err := e.coll.Maps[MAP_NAME].Delete(FlowSpec{DstPort: uint32(flowID.Dst.Port()), SrcPort: uint32(flowID.Src.Port())}); err != nil {
+		slog.Warn("error deleting flow spec from ebpf map", "hash", fullHash, "err", err)
+	}
+
+	if err := e.coll.Maps[MAP_NAME].Delete(FlowSpec{DstPort: uint32(flowID.Src.Port()), SrcPort: uint32(flowID.Dst.Port())}); err != nil {
 		slog.Warn("error deleting flow spec from ebpf map", "hash", fullHash, "err", err)
 	}
 
