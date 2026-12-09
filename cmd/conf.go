@@ -67,11 +67,13 @@ func (c *Config) UnmarshalYAML(b []byte) error {
 		return err
 	}
 
-	logLevel, ok := logLevelMap[def.LogLevelRaw]
-	if !ok {
-		return fmt.Errorf("wrong log level %q", def.LogLevelRaw)
+	if def.LogLevelRaw != "" {
+		logLevel, ok := logLevelMap[def.LogLevelRaw]
+		if !ok {
+			return fmt.Errorf("wrong log level %q", def.LogLevelRaw)
+		}
+		def.LogLevel = logLevel
 	}
-	def.LogLevel = logLevel
 
 	if def.StaleThresholdRaw != "" {
 		p, err := time.ParseDuration(def.StaleThresholdRaw)
