@@ -187,7 +187,12 @@ func (e *Enricher) Run(done <-chan struct{}) {
 		)
 
 		if !e.cache.Send(hash, &fi) {
-			slog.Warn("got information for nonexistent flow", "src", tcpInfo.SrcPort, "dst", tcpInfo.DstPort)
+			if !e.cache.Send(types.HashFlowID(types.FlowID{
+				Src: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.DstPort)),
+				Dst: netip.AddrPortFrom(netip.IPv6Unspecified(), uint16(tcpInfo.SrcPort)),
+			}), &fi) {
+				slog.Warn("got information for nonexistent flow", "src", tcpInfo.SrcPort, "dst", tcpInfo.DstPort)
+			}
 		}
 	}
 }
