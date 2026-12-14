@@ -9,6 +9,7 @@ After=network.target
 [Service]
 RuntimeDirectory=flowd-go
 Type=simple
+Environment="GOTRACEBACK=all"
 ExecStart=/usr/bin/flowd-go --conf /etc/flowd-go/conf.yaml run
 Restart=always
 
