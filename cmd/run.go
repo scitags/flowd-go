@@ -173,7 +173,9 @@ func run(cmd *cobra.Command, args []string) {
 func serveFlow(flowCache *types.FlowCache, f types.FlowID, flowHash uint64, backends []types.Backend, enricher *enricher.Enricher, fc <-chan any, staleThreshold time.Duration) {
 	defer func() {
 		slog.Debug("removing cache entry", "hash", flowHash)
-		flowCache.Remove(flowHash)
+		if !flowCache.Remove(flowHash) {
+			slog.Warn("tried to remove a non-existent flow", "hash", flowHash)
+		}
 	}()
 
 	if f.StartTs == (time.Time{}) {
