@@ -150,7 +150,7 @@ func run(cmd *cobra.Command, args []string) {
 			case types.START:
 				entry, ok := flowCache.Insert(flowHash)
 				if ok {
-					slog.Warn("flowID was already in cache", "flowHash", flowHash)
+					slog.Warn("flowID was already in cache", "hash", flowHash)
 					continue
 				}
 
@@ -158,7 +158,7 @@ func run(cmd *cobra.Command, args []string) {
 
 			case types.END:
 				if !flowCache.Send(flowHash, &flowID) {
-					slog.Debug("flow not present in cache, ignoring", "flowHash", flowHash)
+					slog.Warn("flow not present in cache, ignoring", "hash", flowHash)
 				}
 			}
 

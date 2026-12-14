@@ -1,6 +1,7 @@
 package types
 
 import (
+	"log/slog"
 	"sync"
 )
 
@@ -27,7 +28,13 @@ func (fc *FlowCache) Send(key uint64, v any) bool {
 	if !ok {
 		return false
 	}
-	e.C <- v
+
+	select {
+	case e.C <- v:
+	default:
+		slog.Warn("tried so send to channel with no receiver", "hash", key)
+	}
+
 	return true
 }
 
