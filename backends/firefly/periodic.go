@@ -55,7 +55,7 @@ func (b *FireflyBackend) endEvent(fic <-chan *types.FlowInfo, uc chan types.Fina
 
 			// Give the backend 180 seconds to catch up
 			case <-time.Tick(180 * time.Second):
-				slog.Debug("180 seconds elapse, bailing", "hash", flowHash)
+				slog.Debug("180 seconds elapsed, bailing", "hash", flowHash)
 			}
 		}
 	}
