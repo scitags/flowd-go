@@ -35,7 +35,7 @@ func TestFireflyParseIncoming(t *testing.T) {
 			t.Errorf("couldn't parse %q: %v", tfPath, err)
 		}
 
-		// fmt.Printf("parsed firefly %q: %+v\n", tfPath, sFirefly)
+		t.Logf("parsed firefly %q: %+v", tfPath, sFirefly)
 	}
 }
 
@@ -168,5 +168,21 @@ func TestFireflyValidation(t *testing.T) {
 		if err := sch.Validate(inst); err != nil {
 			t.Errorf("error validating the firefly [%d/%d]: %v", i, len(tests), err)
 		}
+	}
+}
+
+func TestTimestampParsing(t *testing.T) {
+	tests := []string{
+		"2024-11-02T16:07:01.769470+00:00",
+		"2026-11-11T20:46:24.412Z",
+	}
+
+	for _, test := range tests {
+		got, err := parseTs(test)
+		if err != nil {
+			t.Errorf("error parsing timestamp %q: %v", test, err)
+			continue
+		}
+		t.Logf("got time: %q", got)
 	}
 }

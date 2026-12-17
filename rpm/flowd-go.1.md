@@ -133,6 +133,10 @@ check the documentation on the firelfy backend for more information.
     - **address [string]**: The hostname or IP address of the destination.
     - **port [int]**: The UDP port of the destination. Must be equal to or lower than `65535`.
 
+- **swapSrcDst [bool] {false}**: Some Storage Element implementations have different reference frames regarding who the source and
+  destination of the transfer are. In order to compensate for these varying frames this option allows for swapping the source and
+  destination reported by an incoming firefly. This includes **both** the IPv{4,6} addresses and ports.
+
 ## perfsonar
 The **perfSONAR** plugin will simply mark **all outgoing traffic** with the provided activity and experiment IDs. If the `matchAll` option of
 the `marker` backend is not set to `true`, this plugin will overwrite the setting, emitting a warning in the process. This plugin is devised
@@ -213,11 +217,15 @@ hooked on a *clsact qdisc* which only deals with egress datagrams. The loading a
     - `"hopByHopDestination"`: The eBPF programs adds a *Hop-by-Hop Options* and a *Destination Options* extension header encoding the flow information.
 
 - **matchAll [bool] {false}**: The eBPF program will only mark datagrams belonging to a given flow as defined by the source and destination IPv6 and port.
-  this option allows for the removal of these checks within the eBPF program, hence enabling marking on every outgoing datagram. Bear in mind the mark
+  This option allows for the removal of these checks within the eBPF program, hence enabling marking on every outgoing datagram. Bear in mind the mark
   will be the same for **every datagram**. This mode is deemed useful when working together with perfSONAR instances.
 
 - **debugMode [bool] {false}**: Whether to load an eBPF program compiled with debug support. This option **should be false on production** environments.
   The many calls to `bpf_printk` preset if compiled with debugging support can have an effect on performance. You have been warned!
+
+- **matchOnlySrcPort [bool] {false}**: The backing eBPF program decides whether or not to mark a datagram based on the destination IPv6 address as well as
+  the source and destination ports. If this option is `true` the **destination port** won't be taken into account and traffic will be matched based only
+  on the destination IPv6 address and the source port.
 
 ## firefly
 The **Firefly** backend will send UDP fireflies as defined in https://www.scitags.org. These are basically UDP datagrams including a JSON-formatted
