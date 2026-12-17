@@ -20,8 +20,7 @@ else
 endif
 
 # Define the value of version-related global variables
-GOCFLAGS := $(GOCFLAGS) -ldflags "-X main.builtCommit=$(COMMIT) -X main.baseVersion=$(VERSION)"
-GOCFLAGS := $(GOCFLAGS) -ldflags "-X github.com/scitags/flowd-go/types.SYSLOG_APP_NAME=flowd-go-$(VERSION)"
+GOCFLAGS := $(GOCFLAGS) -ldflags "-X main.builtCommit=$(COMMIT) -X main.baseVersion=$(VERSION) -X github.com/scitags/flowd-go/types.SYSLOG_APP_NAME=flowd-go-$(VERSION)"
 
 # If adding support for eBPF programs pull in the necessary loaders and helpers.
 ifndef NO_EBPF
