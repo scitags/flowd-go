@@ -102,9 +102,9 @@ documentation provided with the implementation for information on how to interac
   represented with 16-bit unsigned integers.
 
 ## firefly
-The **Firefly** backend expects to receive UDP fireflies to parse them and generate flow events based on its contents. A typical use case
-for this plugin is the enrichment of fireflies with information from the `netlink(7)` subsystem where flowd-go behaves as a firefly
-relay. Be sure to check the documentation on the firelfy backend for more information.
+The **Firefly** plugin expects to receive UDP fireflies to parse them and generate flow events based on its contents. A typical use case
+for this plugin is the enrichment of fireflies with information from and ENRICHER where flowd-go behaves as a firefly relay. Be sure to
+check the documentation on the firelfy backend for more information.
 
 - **bindAddress [string] {"127.0.0.1"}**: The address to bind the UDP socket to. As usual `"0.0.0.0"` will make the server listen on
   every available interface configured with an IPv4 address. You can also provide an IPv6 address.
@@ -257,19 +257,14 @@ payload including flow information.
     well, STUN-based public address discovery.
 
 ## prometheus
-The **prometheus** backend will export flow information gathered by ENRICHERS as prometheus-compatible metrics. These can then be acquired by an
-existing prometheus deployment for monitoring and further analysis. Note how two ports are supported so that we can publish data acquired through
-both netlink and skops.
+The **prometheus** backend will export flow information gathered by an ENRICHER as prometheus-compatible metrics. These can then be acquired by an
+existing prometheus deployment for monitoring and further analysis.
 
 - **log [bool] {true}**: Whether to include log messages emitted by the backend in the overall log.
 
 - **bindAddress [string] {"127.0.0.1"}**: The address in which to bind the backing HTTP servers to.
 
-- **netlinkPort [int] {8080}**: The port to bind the netlink registry to. Flow information acquired through netlink will be exported as a series
-  of metrics here. If `0`, netlink metrics will not be exported.
-
-- **skopsPort [int] {8081}**: The port to bind the netlink registry to. Flow information acquired through netlink will be exported as a series
-  of metrics here. If `0`, skops metrics will not be exported.
+- **port [int] {8080}**: The port to bind the backing HTTP server to.
 
 # ENRICHER
 TCP connections can be monitored to gain a deeper insight into their evolution. In flowd-go this information is extracted through an *enricher*.
@@ -362,7 +357,7 @@ we can check the parsed configuration with
         },
         "Prometheus": null
     },
-    "Enrichers": null
+    "Enricher": null
     }
 
 In this particular case, notice how the `stun` setting in the `firefly` backend is disabled as well. Once again,
@@ -407,12 +402,10 @@ its default value is enclosed in braces (`{}`).
     particular configuration. The details of these per-backend configurations can be found on the BACKENDS
     section. If a key specifying a non-existent backend is included, flowd-go will silently ignore it.
 
-**enrichers [object]**
+**enricher [object]**
 
-:   This object defines the enrichers to instantiate as well as their configuration. The object's keys **MUST**
-    be the identifier of the desired enricher and the associated values are objects representing each enrichers's
-    particular configuration. The details of these per-enricher configurations can be found on the ENRICHERS
-    section. If a key specifying a non-existent enricher is included, flowd-go will silently ignore it.
+:   This object defines the enricher to instantiate as well as its configuration. Section ENRICHER specifies
+    available configuration options.
 
 # AUTHORS
 - Tristan Sullivan (CERN)
