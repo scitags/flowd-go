@@ -12,15 +12,15 @@ import (
 )
 
 func init() {
-	rootCmd.PersistentFlags().StringVar(&confPath, "conf", "/etc/flowd-go/conf.yaml", "path of the JSON configuration file")
+	rootCmd.PersistentFlags().StringVar(&confPath, "conf", "/etc/flowd-go/conf.yaml", "path of the YAML configuration file")
 	rootCmd.PersistentFlags().BoolVar(&logTimeFlag, "log-time", false, "whether to include timestamps in the log")
 }
 
 var (
 	rootCmd = &cobra.Command{
-		Use:   "glowd",
-		Short: "A SciTags client.",
-		Long:  "Go nuts!",
+		Use:   "flowd-go",
+		Short: "A daemon implementing the Scitags Initiative's traffic marking.",
+		Long:  "A daemon implementing the Scitags Initiative's traffic marking\n\nBe sure to check https://scitags.org for more info!",
 
 		// Run with debug verbosity until the main function sets a new default logger.
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
