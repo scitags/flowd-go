@@ -35,6 +35,12 @@ The implementation can be found at https://github.com/scitags/flowd-go.
 :   Provides the path of the configuration file. If left unspecified, it will default to `/etc/flowd-go/conf.yaml`.
     The syntax of the configuration file is explained in the **CONFIGURATION** section.
 
+`--log-time`
+
+:   If specified, include timestamps in log messages. As journals such as `systemd-journald(8)` already include
+    their own timestamps having flowd-go generate its own is redundant. They might still be useful when running
+    manually though...
+
 # COMMANDS
 `help`
 
