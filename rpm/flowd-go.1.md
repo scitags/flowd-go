@@ -391,7 +391,7 @@ its default value is enclosed in braces (`{}`).
 :   The period of time after which to consider a flow stale, forcing its removal. The backends will behave as
     if the flow had terminated gracefully (i.e. triggered by a plugin). The duration should be a sequence of
     positive numbers and an optional unit suffix such as `s`, `m`, `h`... Details on the accepted format can
-    be found on https://pkg.go.dev/time#ParseDuration. Negative threshold are rejected.
+    be found on https://pkg.go.dev/time#ParseDuration. Negative thresholds are rejected.
 
 **plugins [object]**
 
