@@ -320,44 +320,49 @@ we can check the parsed configuration with
 
     $ flowd-go --conf conf.yaml conf
     {
-    "PidPath": "/var/run/flowd-go.pid",
-    "WorkDir": "/var/cache/flowd-go",
-    "Plugins": {
-        "Np": null,
-        "Firefly": null,
-        "Api": {
-            "BindAddress": "127.0.0.1",
-            "BindPort": 7777
+        "PidPath": "/var/run/flowd-go.pid",
+        "WorkDir": "/var/cache/flowd-go",
+        "LogLevelRaw": "",
+        "LogLevel": "INFO",
+        "StaleThresholdRaw": "",
+        "StaleThreshold": 3600000000000,
+        "Plugins": {
+            "Np": null,
+            "Firefly": null,
+            "Api": {
+                "BindAddress": "127.0.0.1",
+                "BindPort": 7777
+            },
+            "Perfsonar": null,
+            "Iperf3": null
         },
-        "Perfsonar": null,
-        "Iperf3": null
-    },
-    "Backends": {
-        "Marker": {
-            "TargetInterfaces": [
-                "lo"
-            ],
-            "DiscoverInterfaces": false,
-            "RemoveQdisc": true,
-            "ProgramPath": "",
-            "RawMarkingStrategy": "label",
-            "MarkingStrategy": 0,
-            "DebugMode": false,
-            "MatchAll": false
+        "Backends": {
+            "Marker": {
+                "TargetInterfaces": [
+                    "lo"
+                ],
+                "DiscoverInterfaces": false,
+                "RemoveQdisc": true,
+                "ProgramPath": "",
+                "RawMarkingStrategy": "label",
+                "MarkingStrategy": 0,
+                "DebugMode": false,
+                "MatchAll": false
+            },
+            "Firefly": {
+                "DestinationPort": 10514,
+                "PrependSyslog": true,
+                "SendToCollector": false,
+                "CollectorAddress": "127.0.0.1",
+                "CollectorPort": 10514,
+                "Enrich": false,
+                "EnrichmentMode": "lean",
+                "Stun": null,
+                "OnlyEnd": false
+            },
+            "Prometheus": null
         },
-        "Firefly": {
-            "DestinationPort": 10514,
-            "PrependSyslog": true,
-            "SendToCollector": false,
-            "CollectorAddress": "127.0.0.1",
-            "CollectorPort": 10514,
-            "Enrich": false,
-            "EnrichmentMode": "lean",
-            "Stun": null
-        },
-        "Prometheus": null
-    },
-    "Enricher": null
+        "Enricher": null
     }
 
 In this particular case, notice how the `stun` setting in the `firefly` backend is disabled as well. Once again,
