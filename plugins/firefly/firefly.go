@@ -91,7 +91,7 @@ func (p *FireflyPlugin) Run(done <-chan struct{}, outChan chan<- glowdTypes.Flow
 				slog.Error("error reading from UDP", "err", err)
 				continue
 			}
-			slog.Debug("read dat", "n", n, "from", *addr)
+			slog.Debug("read data", "n", n, "from", *addr)
 
 			rawFirefly := recvBuffer[:n]
 
