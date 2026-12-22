@@ -119,12 +119,9 @@ func (p *FireflyPlugin) Run(done <-chan struct{}, outChan chan<- glowdTypes.Flow
 					return
 				}
 
-				// TODO: this can probably be done in a single assignment as a, b = b, a...
 				if p.SwapSrcDst {
 					slog.Debug("swapping flow's source and destination")
-					tmp := auxFirefly.FlowID.Src
-					auxFirefly.FlowID.Src = auxFirefly.FlowID.Dst
-					auxFirefly.FlowID.Dst = tmp
+					auxFirefly.FlowID.Src, auxFirefly.FlowID.Dst = auxFirefly.FlowID.Dst, auxFirefly.FlowID.Src
 				}
 
 				outChan <- auxFirefly.FlowID
