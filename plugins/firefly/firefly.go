@@ -5,17 +5,22 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"time"
 
 	glowdTypes "github.com/scitags/flowd-go/types"
 )
 
+// TODO: check if flowdId.SrcIp belongs to a local interface before pushing the flowdId to the backends! See https://github.com/dCache/dcache/issues/8312
+
 type FireflyPlugin struct {
 	Config
 
 	listener   *net.UDPConn
 	forwarders []*net.UDPConn
+
+	localAddresses map[netip.Addr]struct{}
 }
 
 func (p *FireflyPlugin) String() string {
@@ -23,7 +28,7 @@ func (p *FireflyPlugin) String() string {
 }
 
 func NewFireflyPlugin(c *Config) (*FireflyPlugin, error) {
-	p := FireflyPlugin{Config: *c}
+	p := FireflyPlugin{Config: *c, localAddresses: make(map[netip.Addr]struct{})}
 
 	slog.Debug("initialising the firefly plugin")
 	if p.BufferSize < minRecvBufferSize {
@@ -61,6 +66,29 @@ func NewFireflyPlugin(c *Config) (*FireflyPlugin, error) {
 		slog.Debug("forwarding fireflies to receiver", "address", receiver.Address, "port", receiver.Port)
 		p.forwarders = append(p.forwarders, conn)
 	}
+
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("error discovering local interfaces: %w", err)
+	}
+
+	for _, iface := range interfaces {
+		addrs, err := iface.Addrs()
+		if err != nil {
+			return nil, fmt.Errorf("error discovering addresses for %q: %w", iface.Name, err)
+		}
+
+		for _, addr := range addrs {
+			cidr, err := netip.ParsePrefix(addr.String())
+			if err != nil {
+				slog.Warn("error parsing address, skipping", "err", err, "addr", addr.String())
+
+			}
+			slog.Debug("adding local address", "addr", cidr.Addr())
+			p.localAddresses[cidr.Addr()] = struct{}{}
+		}
+	}
+	slog.Debug("built local address map", "localAddresses", p.localAddresses)
 
 	return &p, nil
 }
@@ -122,6 +150,14 @@ func (p *FireflyPlugin) Run(done <-chan struct{}, outChan chan<- glowdTypes.Flow
 				if p.SwapSrcDst {
 					slog.Debug("swapping flow's source and destination")
 					auxFirefly.FlowID.Src, auxFirefly.FlowID.Dst = auxFirefly.FlowID.Dst, auxFirefly.FlowID.Src
+				}
+
+				// Bail if the source is not a local address
+				srcAddr := auxFirefly.FlowID.Src.Addr()
+				_, ok := p.localAddresses[srcAddr]
+				if !ok {
+					slog.Debug("firefly doesn't reflect a local transfer, skipping", "srcAddr", srcAddr)
+					return
 				}
 
 				outChan <- auxFirefly.FlowID
