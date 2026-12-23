@@ -213,7 +213,7 @@ hooked on a *clsact qdisc* which only deals with egress datagrams. The loading a
     - `"hopByHopDestination"`: The eBPF programs adds a *Hop-by-Hop Options* and a *Destination Options* extension header encoding the flow information.
 
 - **matchAll [bool] {false}**: The eBPF program will only mark datagrams belonging to a given flow as defined by the source and destination IPv6 and port.
-  this option allows for the removal of these checks within the eBPF program, hence enabling marking on every outgoing datagram. Bear in mind the mark
+  This option allows for the removal of these checks within the eBPF program, hence enabling marking on every outgoing datagram. Bear in mind the mark
   will be the same for **every datagram**. This mode is deemed useful when working together with perfSONAR instances.
 
 - **debugMode [bool] {false}**: Whether to load an eBPF program compiled with debug support. This option **should be false on production** environments.

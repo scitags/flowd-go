@@ -20,6 +20,7 @@ type Config struct {
 	BufferSize      uint32 `yaml:"bufferSize"`
 	Deadline        uint32 `yaml:"deadline"`
 	HasSyslogHeader bool   `yaml:"hasSyslogHeader"`
+
 	// FireflyReceivers is an optional list of UDP destinations to relay
 	// received firefly datagrams to (e.g. an accounting receiver).
 	FireflyReceivers []FireflyReceiver `yaml:"fireflyReceivers"`
