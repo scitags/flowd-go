@@ -147,8 +147,8 @@ func (p *FireflyPlugin) Run(done <-chan struct{}, outChan chan<- glowdTypes.Flow
 					return
 				}
 
-				if p.SwapSrcDst {
-					slog.Debug("swapping flow's source and destination")
+				if _, ok := p.localAddresses[auxFirefly.FlowID.Dst.Addr()]; ok {
+					slog.Debug("dst address is local, swapping flow's source and destination")
 					auxFirefly.FlowID.Src, auxFirefly.FlowID.Dst = auxFirefly.FlowID.Dst, auxFirefly.FlowID.Src
 				}
 

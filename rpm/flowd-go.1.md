@@ -133,10 +133,6 @@ check the documentation on the firelfy backend for more information.
     - **address [string]**: The hostname or IP address of the destination.
     - **port [int]**: The UDP port of the destination. Must be equal to or lower than `65535`.
 
-- **swapSrcDst [bool] {false}**: Some Storage Element implementations have different reference frames regarding who the source and
-  destination of the transfer are. In order to compensate for these varying frames this option allows for swapping the source and
-  destination reported by an incoming firefly. This includes **both** the IPv{4,6} addresses and ports.
-
 ## perfsonar
 The **perfSONAR** plugin will simply mark **all outgoing traffic** with the provided activity and experiment IDs. If the `matchAll` option of
 the `marker` backend is not set to `true`, this plugin will overwrite the setting, emitting a warning in the process. This plugin is devised
